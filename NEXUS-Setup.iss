@@ -1,7 +1,7 @@
 
 #define MyAppName "NEXUS Desktop"
 #define MyAppVersion "1.0.0"
-#define MyAppPublisher "DJ TIM"
+#define MyAppPublisher "Nexillia_"
 #define MyAppExeName "NEXUS-Desktop.exe"
 
 [Setup]

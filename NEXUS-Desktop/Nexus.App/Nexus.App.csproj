@@ -11,11 +11,11 @@
     <!-- Informations du logiciel -->
     <AssemblyName>NEXUS-Desktop</AssemblyName>
     <RootNamespace>Nexus.App</RootNamespace>
-    <Version>1.0.0</Version>
-    <Authors>DJ TIM</Authors>
+    <Version>2.0.0</Version>
+    <Authors>Nexillia_</Authors>
     <Company>NEXUS</Company>
     <Product>NEXUS Desktop</Product>
-    <Description>Outil de gestion et de surveillance système pour Windows.</Description>
+    <Description>Centre de contrôle, de surveillance et d’optimisation système pour Windows.</Description>
 
     <!-- Publication autonome -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

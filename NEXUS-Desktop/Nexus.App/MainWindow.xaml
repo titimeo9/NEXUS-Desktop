@@ -2,290 +2,823 @@
 <Window x:Class="Nexus.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="NEXUS Desktop"
-        Height="800" Width="1350"
-        MinHeight="650" MinWidth="1050"
+        Height="850"
+        Width="1450"
+        MinHeight="600"
+        MinWidth="900"
+        WindowState="Maximized"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        Opacity="0"
         WindowStartupLocation="CenterScreen"
-        Background="#101014">
+        Background="#0B0D12"
+        Foreground="#F3F4F6"
+        FontFamily="Segoe UI">
+
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="44"
+                            ResizeBorderThickness="6"
+                            CornerRadius="12"
+                            GlassFrameThickness="0"
+                            UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
 
     <Window.Resources>
-        <SolidColorBrush x:Key="SidebarBrush" Color="#17171D"/>
-        <SolidColorBrush x:Key="CardBrush" Color="#1C1C24"/>
-        <SolidColorBrush x:Key="TextBrush" Color="#F5F5F7"/>
-        <SolidColorBrush x:Key="MutedBrush" Color="#888894"/>
 
+        <Style x:Key="ChromeWindowButton" TargetType="Button">
+            <Setter Property="Width" Value="14"/>
+            <Setter Property="Height" Value="14"/>
+            <Setter Property="Margin" Value="5,0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Ellipse x:Name="ControlDot" Fill="{TemplateBinding Background}"/>
+                            <TextBlock x:Name="ControlGlyph" Text="{TemplateBinding Tag}"
+                                       FontSize="10" FontWeight="Bold" Foreground="#4A2523"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="Collapsed"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ControlGlyph" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ControlDot" Property="Opacity" Value="0.7"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- COULEURS NEXUS 2.0 -->
+        <SolidColorBrush x:Key="BackgroundBrush" Color="#0B0D12"/>
+        <SolidColorBrush x:Key="SidebarBrush" Color="#101217"/>
+        <SolidColorBrush x:Key="CardBrush" Color="#171A21"/>
+        <SolidColorBrush x:Key="CardHoverBrush" Color="#1D222C"/>
+        <SolidColorBrush x:Key="BorderBrush" Color="#282D38"/>
+        <SolidColorBrush x:Key="TextBrush" Color="#F5F6F8"/>
+        <SolidColorBrush x:Key="MutedBrush" Color="#989EAA"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#4C8DFF"/>
+        <SolidColorBrush x:Key="AccentHoverBrush" Color="#70A2FF"/>
+        <SolidColorBrush x:Key="GreenBrush" Color="#48C99A"/>
+        <SolidColorBrush x:Key="BlueBrush" Color="#4C8DFF"/>
+        <SolidColorBrush x:Key="OrangeBrush" Color="#E9AD68"/>
+
+        <!-- Boutons de commande utilisés aussi dans les pages dynamiques -->
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="#20242D"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="#303643"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="13,8"/>
+            <Setter Property="MinHeight" Value="36"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonSurface"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="9"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonSurface" Property="Background" Value="#2A303B"/>
+                                <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="#46536A"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.78"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.42"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- BOUTONS SIDEBAR -->
         <Style x:Key="NavButton" TargetType="Button">
-            <Setter Property="Foreground" Value="#A5A5B0"/>
+            <Setter Property="Foreground" Value="#A8ADB8"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Height" Value="46"/>
+            <Setter Property="Height" Value="45"/>
             <Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Setter Property="Padding" Value="16,0"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Normal"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Margin" Value="0,3"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="NavBorder"
+                                    Background="{TemplateBinding Background}"
+                                    CornerRadius="10"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter VerticalAlignment="Center"
+                                                  HorizontalAlignment="Left"/>
+                            </Border>
+                            <Border x:Name="NavMarker"
+                                    Width="3"
+                                    Margin="0,10,0,10"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Stretch"
+                                    Background="{StaticResource AccentBrush}"
+                                    CornerRadius="2"
+                                    Visibility="Collapsed"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="NavBorder"
+                                        Property="Background"
+                                        Value="#252830"/>
+                                <Setter Property="Foreground"
+                                        Value="#FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="Active">
+                                <Setter TargetName="NavBorder" Property="Background" Value="#1B2638"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                                <Setter TargetName="NavMarker" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="NavBorder"
+                                        Property="Background"
+                                        Value="#30343D"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
+
+        <!-- BOUTONS PRINCIPAUX -->
+        <Style x:Key="ActionButton" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="18,0"/>
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ActionBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="10"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ActionBorder"
+                                        Property="Background"
+                                        Value="{StaticResource AccentHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ActionBorder"
+                                        Property="Opacity"
+                                        Value="0.8"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ActionBorder"
+                                        Property="Opacity"
+                                        Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- CARTES -->
+        <Style x:Key="CardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource CardBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="15"/>
+            <Setter Property="Padding" Value="23"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{StaticResource CardHoverBrush}"/>
+                    <Setter Property="BorderBrush" Value="#35445D"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- TEXTBOX -->
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="#12151B"/>
+            <Setter Property="Foreground" Value="#F5F6F8"/>
+            <Setter Property="BorderBrush" Value="#303643"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,9"/>
+            <Setter Property="CaretBrush" Value="#4C8DFF"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="TextBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10">
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Margin="2"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="TextBorder"
+                                        Property="BorderBrush"
+                                        Value="#4C8DFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- LISTBOX -->
+        <Style TargetType="ListBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="4"/>
+        </Style>
+
+        <Style TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="13"/>
+            <Setter Property="Margin" Value="0,3"/>
+            <Setter Property="Background" Value="#22242A"/>
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="ItemBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ItemBorder"
+                                        Property="Background"
+                                        Value="#2B2E36"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemBorder"
+                                        Property="Background"
+                                        Value="#263B5B"/>
+                                <Setter Property="Foreground"
+                                        Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ListViewItem">
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#222936"/>
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#26364E"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- SCROLLBAR -->
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="7"/>
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+
     </Window.Resources>
 
-    <Grid>
+    <Grid x:Name="AppHost">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="44"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Grid x:Name="WindowTitleBar" Grid.Row="0" Background="#101217"
+              MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
+                <Border Width="22" Height="22" CornerRadius="7" Background="#20385E">
+                    <TextBlock Text="N" Foreground="#8AB4FF" FontSize="15" FontWeight="Bold"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock Text="NEXUS" Foreground="#E5E8EE" FontSize="12" FontWeight="SemiBold"
+                           VerticalAlignment="Center" Margin="9,0,0,0"/>
+                <TextBlock Text="DESKTOP" Foreground="#777F8D" FontSize="9" FontWeight="Bold"
+                           VerticalAlignment="Center" Margin="7,1,0,0"/>
+            </StackPanel>
+            <TextBlock Grid.Column="1" Text="NEXUS  /  CENTRE DE CONTRÔLE"
+                       Foreground="#777F8D" FontSize="9" FontWeight="SemiBold"
+                       VerticalAlignment="Center" HorizontalAlignment="Center"/>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,18,0">
+                <Button Style="{StaticResource ChromeWindowButton}" Background="#FEBF2F" Tag="−"
+                        ToolTip="Réduire" shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                        Click="MinimizeWindow_Click"/>
+                <Button Style="{StaticResource ChromeWindowButton}" Background="#28C840" Tag="+"
+                        ToolTip="Agrandir ou restaurer" shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                        Click="ToggleMaximizeWindow_Click"/>
+                <Button Style="{StaticResource ChromeWindowButton}" Background="#FF5F57" Tag="×"
+                        ToolTip="Fermer" shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                        Click="CloseWindow_Click"/>
+            </StackPanel>
+        </Grid>
+
+        <Grid x:Name="MainStage" Grid.Row="1" ClipToBounds="True">
+        <Grid x:Name="ApplicationShell" Visibility="Collapsed">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="245"/>
+            <ColumnDefinition Width="252"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
         <!-- SIDEBAR -->
-        <Border Grid.Column="0" Background="{StaticResource SidebarBrush}">
-            <DockPanel Margin="22">
-                <StackPanel DockPanel.Dock="Top">
-                    <TextBlock Text="NEXUS"
-                               Foreground="{StaticResource TextBrush}"
-                               FontSize="27" FontWeight="Bold"
-                               Margin="0,12,0,4"/>
+        <Border Grid.Column="0"
+                Background="{StaticResource SidebarBrush}"
+                BorderBrush="#292B31"
+                BorderThickness="0,0,1,0">
 
-                    <TextBlock Text="DESKTOP CONTROL CENTER"
-                               Foreground="{StaticResource MutedBrush}"
-                               FontSize="9" Margin="2,0,0,35"/>
+            <DockPanel Margin="17,22,17,17">
 
-                    <TextBlock Text="MENU PRINCIPAL"
-                               Foreground="{StaticResource MutedBrush}"
-                               FontSize="10" FontWeight="Bold"
-                               Margin="5,0,0,12"/>
-
-                    <Button Style="{StaticResource NavButton}" Content="  ◈   Dashboard" Click="Dashboard_Click"/>
-                    <Button Style="{StaticResource NavButton}" Content="  ◉   System Monitor" Click="Monitor_Click"/>
-                    <Button Style="{StaticResource NavButton}" Content="  ▦   Hardware" Click="Hardware_Click"/>
-                    <Button Style="{StaticResource NavButton}" Content="  ⚡   Benchmark" Click="Benchmark_Click"/>
-                    <Button Style="{StaticResource NavButton}" Content="  ▦   App Launcher" Click="Launcher_Click"/>
-                    <Button Style="{StaticResource NavButton}" Content="  ▤   File Manager" Click="Files_Click"/>
-                    <Button Style="{StaticResource NavButton}" Content="  ✎   Notes" Click="Notes_Click"/>
-                </StackPanel>
-
+                <!-- BAS DE SIDEBAR -->
                 <StackPanel DockPanel.Dock="Bottom">
-                    <Button Style="{StaticResource NavButton}" Content="  ⚙   Settings" Click="Settings_Click"/>
-                    <TextBlock Text="NEXUS DESKTOP • v0.5.0"
-                               Foreground="{StaticResource MutedBrush}"
-                               FontSize="9" Margin="5,18,0,5"/>
+
+                    <Border Background="#171B23"
+                            BorderBrush="#282D38"
+                            BorderThickness="1"
+                            CornerRadius="11"
+                            Padding="13"
+                            Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="ÉTAT DU SYSTÈME"
+                                       Foreground="#9297A3"
+                                       FontSize="9"
+                                       FontWeight="Bold"/>
+                            <StackPanel Orientation="Horizontal"
+                                        Margin="0,9,0,0">
+                                <Ellipse Width="7"
+                                         Height="7"
+                                         Fill="#48C99A"
+                                         VerticalAlignment="Center"/>
+                                <TextBlock Text="  Système opérationnel"
+                                           Foreground="#C5C9D1"
+                                           FontSize="10"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Button x:Name="SettingsNavButton"
+                            Style="{StaticResource NavButton}"
+                            Content="⚙    Paramètres"
+                            Click="Settings_Click"/>
+
+                    <TextBlock Text="NEXUS DESKTOP  •  2.0"
+                               Foreground="#666B76"
+                               FontSize="9"
+                               Margin="12,15,0,0"/>
                 </StackPanel>
+
+                <!-- NAVIGATION -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+
+                        <!-- LOGO -->
+                        <Grid Margin="5,5,0,5">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="43"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Width="35"
+                                    Height="35"
+                                    CornerRadius="10"
+                                    Background="#20385E"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="N"
+                                           Foreground="#8AB4FF"
+                                           FontSize="23"
+                                           FontWeight="Bold"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"/>
+                            </Border>
+
+                            <StackPanel Grid.Column="1"
+                                        VerticalAlignment="Center">
+                                <TextBlock Text="NEXUS"
+                                           FontSize="22"
+                                           FontWeight="ExtraBold"
+                                           Foreground="#FFFFFF"/>
+                                <TextBlock Text="DESKTOP"
+                                           FontSize="8"
+                                           Foreground="#858B98"
+                                           FontWeight="Bold"
+                                           Margin="1,0,0,0"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Height="1"
+                                Background="#2B2E35"
+                                Margin="0,22,0,22"/>
+
+                        <TextBlock Text="ESPACE DE TRAVAIL"
+                                   Foreground="#747A87"
+                                   FontSize="9"
+                                   FontWeight="Bold"
+                                   Margin="11,0,0,10"/>
+
+                        <Button Style="{StaticResource NavButton}"
+                                x:Name="DashboardNavButton"
+                                Content="◈    Accueil"
+                                Click="Dashboard_Click"/>
+
+                        <Button Style="{StaticResource NavButton}"
+                                x:Name="MonitorNavButton"
+                                Content="◉    Monitoring"
+                                Click="Monitor_Click"/>
+
+                        <Button Style="{StaticResource NavButton}"
+                                x:Name="HardwareNavButton"
+                                Content="▦    Matériel"
+                                Click="Hardware_Click"/>
+
+                        <Button Style="{StaticResource NavButton}"
+                                x:Name="BenchmarkNavButton"
+                                Content="⚡    Benchmark"
+                                Click="Benchmark_Click"/>
+
+                        <Button Style="{StaticResource NavButton}"
+                                x:Name="OptimizationNavButton"
+                                Content="✦    Optimisation"
+                                Click="Optimization_Click"/>
+
+                        <TextBlock Text="OUTILS"
+                                   Foreground="#747A87"
+                                   FontSize="9"
+                                   FontWeight="Bold"
+                                   Margin="11,25,0,10"/>
+
+                        <Button Style="{StaticResource NavButton}"
+                                x:Name="LauncherNavButton"
+                                Content="▣    Applications"
+                                Click="Launcher_Click"/>
+
+                        <Button Style="{StaticResource NavButton}"
+                                x:Name="FilesNavButton"
+                                Content="▤    Fichiers"
+                                Click="Files_Click"/>
+
+                        <Button Style="{StaticResource NavButton}"
+                                x:Name="NotesNavButton"
+                                Content="✎    Notes"
+                                Click="Notes_Click"/>
+
+                    </StackPanel>
+                </ScrollViewer>
             </DockPanel>
         </Border>
 
-        <!-- MAIN CONTENT -->
-        <Grid Grid.Column="1" Margin="35,30">
+        <!-- CONTENU PRINCIPAL -->
+        <Grid Grid.Column="1"
+              Background="{StaticResource BackgroundBrush}"
+              Margin="38,30,38,28">
+
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
             <!-- HEADER -->
-            <Grid Grid.Row="0" Margin="0,0,0,25">
+            <Grid Grid.Row="0"
+                  Margin="0,0,0,28">
+
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="NEXUS / CENTRE DE CONTRÔLE"
+                               Foreground="#747A87"
+                               FontSize="9"
+                               FontWeight="Bold"
+                               Margin="1,0,0,6"/>
+
                     <TextBlock x:Name="PageTitle"
-                               Text="Dashboard"
+                               Text="Accueil"
                                Foreground="{StaticResource TextBrush}"
-                               FontSize="28" FontWeight="Bold"/>
+                               FontSize="30"
+                               FontWeight="SemiBold"/>
 
                     <TextBlock x:Name="PageSubtitle"
-                               Text="Bienvenue sur NEXUS Desktop."
+                               Text="Bienvenue dans votre espace de contrôle."
                                Foreground="{StaticResource MutedBrush}"
-                               FontSize="13" Margin="0,7,0,0"/>
+                               FontSize="12"
+                               Margin="0,5,0,0"/>
                 </StackPanel>
 
                 <Border Grid.Column="1"
-                        Background="{StaticResource CardBrush}"
-                        CornerRadius="9" Padding="18,11"
+                        Background="#1B2924"
+                        BorderBrush="#29483B"
+                        BorderThickness="1"
+                        CornerRadius="9"
+                        Padding="13,10"
                         VerticalAlignment="Center">
-                    <TextBlock Text="● SYSTEM ONLINE"
-                               Foreground="#56D69B"
-                               FontSize="11" FontWeight="Bold"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="7"
+                                 Height="7"
+                                 Fill="#48C99A"
+                                 VerticalAlignment="Center"/>
+                        <TextBlock Text="  SYSTÈME ACTIF"
+                                   Foreground="#69D5AA"
+                                   FontSize="9"
+                                   FontWeight="Bold"/>
+                    </StackPanel>
                 </Border>
             </Grid>
 
             <!-- DASHBOARD -->
-            <ScrollViewer x:Name="DashboardPage" Grid.Row="1"
+            <ScrollViewer x:Name="DashboardPage"
+                          Grid.Row="1"
                           VerticalScrollBarVisibility="Auto">
-                <StackPanel>
-                    <TextBlock Text="APERÇU DES PERFORMANCES"
-                               Foreground="{StaticResource MutedBrush}"
-                               FontSize="11" FontWeight="Bold"
-                               Margin="0,0,0,14"/>
 
-                    <Grid Margin="0,0,0,18">
+                <StackPanel>
+
+                    <TextBlock Text="APERÇU DES PERFORMANCES"
+                               Foreground="#9297A3"
+                               FontSize="10"
+                               FontWeight="Bold"
+                               Margin="0,0,0,15"/>
+
+                    <!-- CARTES CPU RAM GPU -->
+                    <Grid Margin="0,0,0,17">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
-                        <Border Background="{StaticResource CardBrush}"
-                                CornerRadius="14" Padding="18"
-                                Margin="0,0,9,0">
+                        <!-- CPU -->
+                        <Border Style="{StaticResource CardStyle}"
+                                Margin="0,0,8,0">
                             <StackPanel>
-                                <TextBlock Text="PROCESSEUR • CPU"
+                                <TextBlock Text="PROCESSEUR"
                                            Foreground="{StaticResource MutedBrush}"
-                                           FontSize="11" FontWeight="Bold"/>
-                                <TextBlock x:Name="CpuValue" Text="-- %"
-                                           Foreground="#F04452"
-                                           FontSize="34" FontWeight="Bold"
-                                           Margin="0,13,0,12"/>
-                                <Canvas x:Name="DashboardCpuChart" Height="90"
+                                           FontSize="10"
+                                           FontWeight="Bold"/>
+
+                                <TextBlock x:Name="CpuValue"
+                                           Text="-- %"
+                                           Foreground="#78A9FF"
+                                           FontSize="34"
+                                           FontWeight="Bold"
+                                           Margin="0,12,0,9"/>
+
+                                <Canvas x:Name="DashboardCpuChart"
+                                        Height="80"
                                         ClipToBounds="True">
                                     <Polyline x:Name="DashboardCpuLine"
-                                              Stroke="#F04452"
-                                              StrokeThickness="2"/>
+                                              Stroke="#4C8DFF"
+                                              StrokeThickness="2.5"/>
                                 </Canvas>
-                                <TextBlock Text="Utilisation processeur"
-                                           Foreground="{StaticResource MutedBrush}"
-                                           FontSize="11" Margin="0,10,0,0"/>
+
+                                <TextBlock Text="Utilisation CPU"
+                                           Foreground="#858B98"
+                                           FontSize="10"
+                                           Margin="0,9,0,0"/>
                             </StackPanel>
                         </Border>
 
+                        <!-- RAM -->
                         <Border Grid.Column="1"
-                                Background="{StaticResource CardBrush}"
-                                CornerRadius="14" Padding="18"
-                                Margin="9,0">
+                                Style="{StaticResource CardStyle}"
+                                Margin="4,0">
                             <StackPanel>
-                                <TextBlock Text="MÉMOIRE • RAM"
+                                <TextBlock Text="MÉMOIRE VIVE"
                                            Foreground="{StaticResource MutedBrush}"
-                                           FontSize="11" FontWeight="Bold"/>
-                                <TextBlock x:Name="RamValue" Text="-- %"
-                                           Foreground="#E6A04B"
-                                           FontSize="34" FontWeight="Bold"
-                                           Margin="0,13,0,12"/>
-                                <Canvas x:Name="DashboardRamChart" Height="90"
+                                           FontSize="10"
+                                           FontWeight="Bold"/>
+
+                                <TextBlock x:Name="RamValue"
+                                           Text="-- %"
+                                           Foreground="#E9AD68"
+                                           FontSize="34"
+                                           FontWeight="Bold"
+                                           Margin="0,12,0,9"/>
+
+                                <Canvas x:Name="DashboardRamChart"
+                                        Height="80"
                                         ClipToBounds="True">
                                     <Polyline x:Name="DashboardRamLine"
-                                              Stroke="#E6A04B"
-                                              StrokeThickness="2"/>
+                                              Stroke="#E9AD68"
+                                              StrokeThickness="2.5"/>
                                 </Canvas>
+
                                 <TextBlock Text="Mémoire utilisée"
-                                           Foreground="{StaticResource MutedBrush}"
-                                           FontSize="11" Margin="0,10,0,0"/>
+                                           Foreground="#858B98"
+                                           FontSize="10"
+                                           Margin="0,9,0,0"/>
                             </StackPanel>
                         </Border>
 
+                        <!-- GPU -->
                         <Border Grid.Column="2"
-                                Background="{StaticResource CardBrush}"
-                                CornerRadius="14" Padding="18"
-                                Margin="9,0,0,0">
+                                Style="{StaticResource CardStyle}"
+                                Margin="8,0,0,0">
                             <StackPanel>
-                                <TextBlock Text="CARTE GRAPHIQUE • GPU"
+                                <TextBlock Text="CARTE GRAPHIQUE"
                                            Foreground="{StaticResource MutedBrush}"
-                                           FontSize="11" FontWeight="Bold"/>
-                                <TextBlock x:Name="DashboardGpuValue" Text="-- %"
-                                           Foreground="#E05252"
-                                           FontSize="34" FontWeight="Bold"
-                                           Margin="0,13,0,12"/>
-                                <Canvas x:Name="DashboardGpuChart" Height="90"
+                                           FontSize="10"
+                                           FontWeight="Bold"/>
+
+                                <TextBlock x:Name="DashboardGpuValue"
+                                           Text="-- %"
+                                           Foreground="#48C99A"
+                                           FontSize="34"
+                                           FontWeight="Bold"
+                                           Margin="0,12,0,9"/>
+
+                                <Canvas x:Name="DashboardGpuChart"
+                                        Height="80"
                                         ClipToBounds="True">
                                     <Polyline x:Name="DashboardGpuLine"
-                                              Stroke="#E05252"
-                                              StrokeThickness="2"/>
+                                              Stroke="#48C99A"
+                                              StrokeThickness="2.5"/>
                                 </Canvas>
-                                <TextBlock Text="Carte graphique"
-                                           Foreground="{StaticResource MutedBrush}"
-                                           FontSize="11" Margin="0,10,0,0"/>
+
+                                <TextBlock Text="Utilisation GPU"
+                                           Foreground="#858B98"
+                                           FontSize="10"
+                                           Margin="0,9,0,0"/>
                             </StackPanel>
                         </Border>
                     </Grid>
 
+                    <!-- STOCKAGE ET ÉTAT -->
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
-                        <Border Background="{StaticResource CardBrush}"
-                                CornerRadius="14" Padding="22"
-                                Margin="0,0,9,0">
+                        <Border Style="{StaticResource CardStyle}"
+                                Margin="0,0,8,0">
                             <StackPanel>
                                 <TextBlock Text="STOCKAGE PRINCIPAL"
                                            Foreground="{StaticResource MutedBrush}"
-                                           FontSize="11" FontWeight="Bold"/>
-                                <TextBlock x:Name="StorageValue" Text="-- GB"
+                                           FontSize="10"
+                                           FontWeight="Bold"/>
+
+                                <TextBlock x:Name="StorageValue"
+                                           Text="-- GB"
                                            Foreground="{StaticResource TextBrush}"
-                                           FontSize="32" FontWeight="Bold"
+                                           FontSize="29"
+                                           FontWeight="Bold"
                                            Margin="0,12,0,4"/>
+
                                 <TextBlock x:Name="StorageSubtitle"
                                            Text="Espace disponible"
                                            Foreground="{StaticResource MutedBrush}"
-                                           FontSize="12"/>
+                                           FontSize="11"/>
                             </StackPanel>
                         </Border>
 
                         <Border Grid.Column="1"
-                                Background="{StaticResource CardBrush}"
-                                CornerRadius="14" Padding="22"
-                                Margin="9,0,0,0">
+                                Style="{StaticResource CardStyle}"
+                                Margin="8,0,0,0">
                             <StackPanel>
                                 <TextBlock Text="ÉTAT DU SYSTÈME"
                                            Foreground="{StaticResource MutedBrush}"
-                                           FontSize="11" FontWeight="Bold"/>
-                                <TextBlock Text="READY"
-                                           Foreground="#56D69B"
-                                           FontSize="32" FontWeight="Bold"
-                                           Margin="0,12,0,4"/>
+                                           FontSize="10"
+                                           FontWeight="Bold"/>
+
+                                <StackPanel Orientation="Horizontal"
+                                            Margin="0,12,0,4">
+                                    <Ellipse Width="9"
+                                             Height="9"
+                                             Fill="#48C99A"
+                                             VerticalAlignment="Center"/>
+                            <TextBlock Text="  ACTIF"
+                                               Foreground="#48C99A"
+                                               FontSize="27"
+                                               FontWeight="Bold"/>
+                                </StackPanel>
+
                                 <TextBlock Text="NEXUS Desktop opérationnel"
                                            Foreground="{StaticResource MutedBrush}"
-                                           FontSize="12"/>
+                                           FontSize="11"/>
                             </StackPanel>
                         </Border>
                     </Grid>
+
                 </StackPanel>
             </ScrollViewer>
 
             <!-- SYSTEM MONITOR -->
-            <ScrollViewer x:Name="MonitorPage" Grid.Row="1"
+            <ScrollViewer x:Name="MonitorPage"
+                          Grid.Row="1"
                           Visibility="Collapsed"
                           VerticalScrollBarVisibility="Auto">
+
                 <StackPanel>
+
+                    <TextBlock Text="SURVEILLANCE EN TEMPS RÉEL"
+                               Foreground="{StaticResource MutedBrush}"
+                               FontSize="10"
+                               FontWeight="Bold"
+                               Margin="0,0,0,15"/>
+
                     <Grid Margin="0,0,0,15">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
-                        <Border Background="{StaticResource CardBrush}"
-                                CornerRadius="14" Padding="20"
-                                Margin="0,0,10,0">
+                        <Border Style="{StaticResource CardStyle}"
+                                Margin="0,0,8,0">
                             <StackPanel>
                                 <TextBlock Text="CPU • UTILISATION"
                                            Foreground="{StaticResource MutedBrush}"
-                                           FontWeight="Bold" FontSize="11"/>
-                                <TextBlock x:Name="MonitorCpuValue" Text="-- %"
-                                           Foreground="#F04452"
-                                           FontSize="34" FontWeight="Bold"
-                                           Margin="0,8,0,12"/>
-                                <Canvas x:Name="CpuChart" Height="130"
+                                           FontSize="10"
+                                           FontWeight="Bold"/>
+
+                                <TextBlock x:Name="MonitorCpuValue"
+                                           Text="-- %"
+                                           Foreground="#78A9FF"
+                                           FontSize="34"
+                                           FontWeight="Bold"
+                                           Margin="0,9,0,12"/>
+
+                                <Canvas x:Name="CpuChart"
+                                        Height="135"
                                         ClipToBounds="True">
                                     <Polyline x:Name="CpuLine"
-                                              Stroke="#F04452"
-                                              StrokeThickness="2"/>
+                                              Stroke="#4C8DFF"
+                                              StrokeThickness="2.5"/>
                                 </Canvas>
                             </StackPanel>
                         </Border>
 
                         <Border Grid.Column="1"
-                                Background="{StaticResource CardBrush}"
-                                CornerRadius="14" Padding="20"
-                                Margin="10,0,0,0">
+                                Style="{StaticResource CardStyle}"
+                                Margin="8,0,0,0">
                             <StackPanel>
                                 <TextBlock Text="RAM • UTILISATION"
                                            Foreground="{StaticResource MutedBrush}"
-                                           FontWeight="Bold" FontSize="11"/>
-                                <TextBlock x:Name="MonitorRamValue" Text="-- Go"
-                                           Foreground="#E6A04B"
-                                           FontSize="34" FontWeight="Bold"
-                                           Margin="0,8,0,12"/>
-                                <Canvas x:Name="RamChart" Height="130"
+                                           FontSize="10"
+                                           FontWeight="Bold"/>
+
+                                <TextBlock x:Name="MonitorRamValue"
+                                           Text="-- Go"
+                                           Foreground="#E9AD68"
+                                           FontSize="34"
+                                           FontWeight="Bold"
+                                           Margin="0,9,0,12"/>
+
+                                <Canvas x:Name="RamChart"
+                                        Height="135"
                                         ClipToBounds="True">
                                     <Polyline x:Name="RamLine"
-                                              Stroke="#E6A04B"
-                                              StrokeThickness="2"/>
+                                              Stroke="#E9AD68"
+                                              StrokeThickness="2.5"/>
                                 </Canvas>
                             </StackPanel>
                         </Border>
@@ -297,44 +830,56 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
-                        <Border Background="{StaticResource CardBrush}"
-                                CornerRadius="14" Padding="20"
-                                Margin="0,0,10,0">
+                        <Border Style="{StaticResource CardStyle}"
+                                Margin="0,0,8,0">
                             <StackPanel>
                                 <TextBlock Text="GPU • UTILISATION"
                                            Foreground="{StaticResource MutedBrush}"
-                                           FontWeight="Bold" FontSize="11"/>
-                                <TextBlock Text="Intel UHD Graphics 630"
+                                           FontSize="10"
+                                           FontWeight="Bold"/>
+
+                                <TextBlock Text="Carte graphique"
                                            Foreground="{StaticResource TextBrush}"
-                                           FontSize="13" Margin="0,5,0,0"/>
-                                <TextBlock x:Name="GpuValue" Text="-- %"
-                                           Foreground="#E05252"
-                                           FontSize="34" FontWeight="Bold"
-                                           Margin="0,8,0,12"/>
-                                <Canvas x:Name="GpuChart" Height="130"
+                                           FontSize="12"
+                                           Margin="0,6,0,0"/>
+
+                                <TextBlock x:Name="GpuValue"
+                                           Text="-- %"
+                                           Foreground="#48C99A"
+                                           FontSize="34"
+                                           FontWeight="Bold"
+                                           Margin="0,9,0,12"/>
+
+                                <Canvas x:Name="GpuChart"
+                                        Height="135"
                                         ClipToBounds="True">
                                     <Polyline x:Name="GpuLine"
-                                              Stroke="#E05252"
-                                              StrokeThickness="2"/>
+                                              Stroke="#48C99A"
+                                              StrokeThickness="2.5"/>
                                 </Canvas>
                             </StackPanel>
                         </Border>
 
                         <Border Grid.Column="1"
-                                Background="{StaticResource CardBrush}"
-                                CornerRadius="14" Padding="22"
-                                Margin="10,0,0,0">
+                                Style="{StaticResource CardStyle}"
+                                Margin="8,0,0,0">
                             <StackPanel>
                                 <TextBlock Text="MÉMOIRE PHYSIQUE"
                                            Foreground="{StaticResource MutedBrush}"
-                                           FontWeight="Bold" FontSize="11"/>
-                                <TextBlock x:Name="RamDetails" Text="-- / -- Go"
+                                           FontSize="10"
+                                           FontWeight="Bold"/>
+
+                                <TextBlock x:Name="RamDetails"
+                                           Text="-- / -- Go"
                                            Foreground="{StaticResource TextBrush}"
-                                           FontSize="25" FontWeight="Bold"
-                                           Margin="0,12,0,5"/>
+                                           FontSize="27"
+                                           FontWeight="Bold"
+                                           Margin="0,15,0,6"/>
+
                                 <TextBlock Text="Mémoire totale détectée par Windows"
                                            Foreground="{StaticResource MutedBrush}"
-                                           FontSize="12"/>
+                                           FontSize="11"
+                                           TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -346,24 +891,24 @@
                           Grid.Row="1"
                           Visibility="Collapsed"
                           VerticalScrollBarVisibility="Auto">
-                <StackPanel>
-                    <TextBlock Text="APPLICATIONS INSTALLÉES"
-                               Foreground="{StaticResource MutedBrush}"
-                               FontSize="11"
-                               FontWeight="Bold"
-                               Margin="0,0,0,16"/>
 
-                    <Border Background="{StaticResource CardBrush}"
-                            CornerRadius="14"
-                            Padding="22"
-                            Margin="0,0,0,16">
+                <StackPanel>
+
+                    <TextBlock Text="VOTRE BIBLIOTHÈQUE LOGICIELLE"
+                               Foreground="{StaticResource MutedBrush}"
+                               FontSize="10"
+                               FontWeight="Bold"
+                               Margin="0,0,0,15"/>
+
+                    <Border Style="{StaticResource CardStyle}"
+                            Margin="0,0,0,15">
                         <StackPanel>
-                            <TextBlock Text="Bibliothèque d'applications"
+                            <TextBlock Text="Applications installées"
                                        Foreground="{StaticResource TextBrush}"
                                        FontSize="19"
                                        FontWeight="Bold"/>
 
-                            <TextBlock Text="Recherchez et lancez vos applications Windows."
+                            <TextBlock Text="Retrouvez et lancez vos logiciels depuis un seul endroit."
                                        Foreground="{StaticResource MutedBrush}"
                                        FontSize="12"
                                        Margin="0,6,0,16"/>
@@ -376,11 +921,8 @@
 
                                 <TextBox x:Name="SearchAppsBox"
                                          Height="42"
-                                         FontSize="14"
+                                         FontSize="13"
                                          Padding="12,9"
-                                         Background="#101014"
-                                         Foreground="White"
-                                         BorderBrush="#393943"
                                          TextChanged="SearchAppsBox_TextChanged"
                                          VerticalContentAlignment="Center"/>
 
@@ -388,13 +930,8 @@
                                         Content="↻  ACTUALISER"
                                         Click="RefreshApps_Click"
                                         Margin="10,0,0,0"
-                                        Padding="16,0"
-                                        Height="42"
-                                        Background="#A92532"
-                                        Foreground="White"
-                                        BorderThickness="0"
-                                        FontWeight="Bold"
-                                        Cursor="Hand"/>
+                                        Style="{StaticResource ActionButton}"
+                                        Height="42"/>
                             </Grid>
                         </StackPanel>
                     </Border>
@@ -402,33 +939,25 @@
                     <TextBlock x:Name="AppCount"
                                Text="Chargement des applications..."
                                Foreground="{StaticResource MutedBrush}"
-                               FontSize="12"
+                               FontSize="11"
                                Margin="2,0,0,10"/>
 
-                    <Border Background="{StaticResource CardBrush}"
-                            CornerRadius="14"
+                    <Border Style="{StaticResource CardStyle}"
                             Padding="12">
 
-                        <!-- LISTE AVEC DÉFILEMENT INDÉPENDANT -->
                         <ListBox x:Name="AppsList"
-                                 Background="Transparent"
-                                 Foreground="{StaticResource TextBrush}"
-                                 BorderThickness="0"
-                                 FontSize="14"
-                                 Padding="5"
-                                 Height="450"
+                                 FontSize="13"
+                                 Height="470"
                                  ScrollViewer.VerticalScrollBarVisibility="Visible"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  ScrollViewer.CanContentScroll="True"
                                  MouseDoubleClick="AppsList_MouseDoubleClick">
 
                             <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem">
+                                <Style TargetType="ListBoxItem"
+                                       BasedOn="{StaticResource {x:Type ListBoxItem}}">
                                     <Setter Property="Padding" Value="14"/>
                                     <Setter Property="Margin" Value="0,3"/>
-                                    <Setter Property="Background" Value="#25252E"/>
-                                    <Setter Property="Foreground" Value="#F5F5F7"/>
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                                 </Style>
                             </ListBox.ItemContainerStyle>
 
@@ -437,12 +966,12 @@
                                     <StackPanel Margin="3">
                                         <TextBlock Text="{Binding Name}"
                                                    FontWeight="Bold"
-                                                   FontSize="14"
-                                                   Foreground="#F5F5F7"/>
+                                                   FontSize="13"
+                                                   Foreground="#F3F4F6"/>
 
                                         <TextBlock Text="{Binding Publisher}"
-                                                   FontSize="11"
-                                                   Foreground="#888894"
+                                                   FontSize="10"
+                                                   Foreground="#9297A3"
                                                    Margin="0,4,0,0"/>
                                     </StackPanel>
                                 </DataTemplate>
@@ -452,195 +981,221 @@
 
                     <TextBlock Text="Double-cliquez sur une application pour la lancer."
                                Foreground="{StaticResource MutedBrush}"
-                               FontSize="11"
+                               FontSize="10"
                                Margin="3,12,0,0"/>
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- HARDWARE -->
-            <ScrollViewer x:Name="HardwarePage" Grid.Row="1"
+            <!-- MY PC / HARDWARE -->
+            <ScrollViewer x:Name="HardwarePage"
+                          Grid.Row="1"
                           Visibility="Collapsed"
                           VerticalScrollBarVisibility="Auto">
+
                 <StackPanel>
+
                     <TextBlock Text="CONFIGURATION MATÉRIELLE"
                                Foreground="{StaticResource MutedBrush}"
-                               FontSize="11" FontWeight="Bold"
-                               Margin="0,0,0,16"/>
+                               FontSize="10"
+                               FontWeight="Bold"
+                               Margin="0,0,0,15"/>
 
-                    <Border Background="{StaticResource CardBrush}"
-                            CornerRadius="14" Padding="24"
-                            Margin="0,0,0,16">
+                    <Border Style="{StaticResource CardStyle}"
+                            Margin="0,0,0,15">
                         <StackPanel>
-                            <TextBlock Text="ORDINATEUR"
+                            <TextBlock Text="VOTRE ORDINATEUR"
                                        Foreground="{StaticResource MutedBrush}"
-                                       FontSize="11" FontWeight="Bold"/>
+                                       FontSize="10"
+                                       FontWeight="Bold"/>
+
                             <TextBlock x:Name="HardwareComputer"
                                        Text="Détection..."
                                        Foreground="{StaticResource TextBrush}"
-                                       FontSize="25" FontWeight="Bold"
-                                       Margin="0,10,0,5"/>
+                                       FontSize="25"
+                                       FontWeight="Bold"
+                                       Margin="0,11,0,5"/>
+
                             <TextBlock x:Name="HardwareManufacturer"
                                        Text="Fabricant : ..."
-                                       Foreground="{StaticResource MutedBrush}"
-                                       FontSize="13"/>
-                        </StackPanel>
-                    </Border>
-
-                    <Grid Margin="0,0,0,16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-
-                        <Border Background="{StaticResource CardBrush}"
-                                CornerRadius="14" Padding="22"
-                                Margin="0,0,9,9">
-                            <StackPanel>
-                                <TextBlock Text="PROCESSEUR • CPU"
-                                           Foreground="{StaticResource MutedBrush}"
-                                           FontSize="11" FontWeight="Bold"/>
-                                <TextBlock x:Name="HardwareCpu"
-                                           Text="Détection..."
-                                           Foreground="#F04452"
-                                           FontSize="18" FontWeight="Bold"
-                                           TextWrapping="Wrap"
-                                           Margin="0,12,0,0"/>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Grid.Column="1"
-                                Background="{StaticResource CardBrush}"
-                                CornerRadius="14" Padding="22"
-                                Margin="9,0,0,9">
-                            <StackPanel>
-                                <TextBlock Text="CARTE GRAPHIQUE • GPU"
-                                           Foreground="{StaticResource MutedBrush}"
-                                           FontSize="11" FontWeight="Bold"/>
-                                <TextBlock x:Name="HardwareGpu"
-                                           Text="Détection..."
-                                           Foreground="#E05252"
-                                           FontSize="18" FontWeight="Bold"
-                                           TextWrapping="Wrap"
-                                           Margin="0,12,0,0"/>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Grid.Row="1"
-                                Background="{StaticResource CardBrush}"
-                                CornerRadius="14" Padding="22"
-                                Margin="0,9,9,0">
-                            <StackPanel>
-                                <TextBlock Text="MÉMOIRE • RAM"
-                                           Foreground="{StaticResource MutedBrush}"
-                                           FontSize="11" FontWeight="Bold"/>
-                                <TextBlock x:Name="HardwareRam"
-                                           Text="Détection..."
-                                           Foreground="#E6A04B"
-                                           FontSize="24" FontWeight="Bold"
-                                           Margin="0,12,0,0"/>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Grid.Row="1" Grid.Column="1"
-                                Background="{StaticResource CardBrush}"
-                                CornerRadius="14" Padding="22"
-                                Margin="9,9,0,0">
-                            <StackPanel>
-                                <TextBlock Text="STOCKAGE • SSD"
-                                           Foreground="{StaticResource MutedBrush}"
-                                           FontSize="11" FontWeight="Bold"/>
-                                <TextBlock x:Name="HardwareDisk"
-                                           Text="Détection..."
-                                           Foreground="{StaticResource TextBrush}"
-                                           FontSize="18" FontWeight="Bold"
-                                           TextWrapping="Wrap"
-                                           Margin="0,12,0,0"/>
-                            </StackPanel>
-                        </Border>
-                    </Grid>
-
-                    <Border Background="{StaticResource CardBrush}"
-                            CornerRadius="14" Padding="22"
-                            Margin="0,0,0,16">
-                        <StackPanel>
-                            <TextBlock Text="SYSTÈME D'EXPLOITATION"
-                                       Foreground="{StaticResource MutedBrush}"
-                                       FontSize="11" FontWeight="Bold"/>
-                            <TextBlock x:Name="HardwareWindows"
-                                       Text="Détection..."
-                                       Foreground="{StaticResource TextBrush}"
-                                       FontSize="19" FontWeight="Bold"
-                                       Margin="0,10,0,5"/>
-                            <TextBlock x:Name="HardwareVersion"
-                                       Text="Version : ..."
                                        Foreground="{StaticResource MutedBrush}"
                                        FontSize="12"/>
                         </StackPanel>
                     </Border>
 
+                    <Grid Margin="0,0,0,15">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <Border Style="{StaticResource CardStyle}"
+                                Margin="0,0,8,8">
+                            <StackPanel>
+                                <TextBlock Text="PROCESSEUR • CPU"
+                                           Foreground="{StaticResource MutedBrush}"
+                                           FontSize="10"
+                                           FontWeight="Bold"/>
+
+                                <TextBlock x:Name="HardwareCpu"
+                                           Text="Détection..."
+                                           Foreground="#78A9FF"
+                                           FontSize="17"
+                                           FontWeight="Bold"
+                                           TextWrapping="Wrap"
+                                           Margin="0,13,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="1"
+                                Style="{StaticResource CardStyle}"
+                                Margin="8,0,0,8">
+                            <StackPanel>
+                                <TextBlock Text="CARTE GRAPHIQUE • GPU"
+                                           Foreground="{StaticResource MutedBrush}"
+                                           FontSize="10"
+                                           FontWeight="Bold"/>
+
+                                <TextBlock x:Name="HardwareGpu"
+                                           Text="Détection..."
+                                           Foreground="#48C99A"
+                                           FontSize="17"
+                                           FontWeight="Bold"
+                                           TextWrapping="Wrap"
+                                           Margin="0,13,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Row="1"
+                                Style="{StaticResource CardStyle}"
+                                Margin="0,8,8,0">
+                            <StackPanel>
+                                <TextBlock Text="MÉMOIRE • RAM"
+                                           Foreground="{StaticResource MutedBrush}"
+                                           FontSize="10"
+                                           FontWeight="Bold"/>
+
+                                <TextBlock x:Name="HardwareRam"
+                                           Text="Détection..."
+                                           Foreground="#E9AD68"
+                                           FontSize="23"
+                                           FontWeight="Bold"
+                                           Margin="0,13,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Row="1"
+                                Grid.Column="1"
+                                Style="{StaticResource CardStyle}"
+                                Margin="8,8,0,0">
+                            <StackPanel>
+                                <TextBlock Text="STOCKAGE • SSD"
+                                           Foreground="{StaticResource MutedBrush}"
+                                           FontSize="10"
+                                           FontWeight="Bold"/>
+
+                                <TextBlock x:Name="HardwareDisk"
+                                           Text="Détection..."
+                                           Foreground="{StaticResource TextBrush}"
+                                           FontSize="17"
+                                           FontWeight="Bold"
+                                           TextWrapping="Wrap"
+                                           Margin="0,13,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Border Style="{StaticResource CardStyle}"
+                            Margin="0,0,0,15">
+                        <StackPanel>
+                            <TextBlock Text="SYSTÈME D'EXPLOITATION"
+                                       Foreground="{StaticResource MutedBrush}"
+                                       FontSize="10"
+                                       FontWeight="Bold"/>
+
+                            <TextBlock x:Name="HardwareWindows"
+                                       Text="Détection..."
+                                       Foreground="{StaticResource TextBrush}"
+                                       FontSize="19"
+                                       FontWeight="Bold"
+                                       Margin="0,11,0,5"/>
+
+                            <TextBlock x:Name="HardwareVersion"
+                                       Text="Version : ..."
+                                       Foreground="{StaticResource MutedBrush}"
+                                       FontSize="11"/>
+                        </StackPanel>
+                    </Border>
+
                     <Button Content="↻  ACTUALISER LES INFORMATIONS"
                             Click="RefreshHardware_Click"
-                            Height="44"
-                            Background="#A92532"
-                            Foreground="White"
-                            BorderThickness="0"
-                            FontWeight="Bold"
-                            Cursor="Hand"
+                            Style="{StaticResource ActionButton}"
                             HorizontalAlignment="Left"
                             Padding="18,0"/>
                 </StackPanel>
             </ScrollViewer>
 
             <!-- BENCHMARK -->
-            <ScrollViewer x:Name="BenchmarkPage" Grid.Row="1"
+            <ScrollViewer x:Name="BenchmarkPage"
+                          Grid.Row="1"
                           Visibility="Collapsed"
                           VerticalScrollBarVisibility="Auto">
+
                 <StackPanel>
-                    <TextBlock Text="TESTS DE PERFORMANCES"
+
+                    <TextBlock Text="ANALYSE DES PERFORMANCES"
                                Foreground="{StaticResource MutedBrush}"
-                               FontSize="11" FontWeight="Bold"
+                               FontSize="10"
+                               FontWeight="Bold"
                                Margin="0,0,0,15"/>
 
-                    <Border Background="{StaticResource CardBrush}"
-                            CornerRadius="14" Padding="24"
-                            Margin="0,0,0,16">
+                    <Border Style="{StaticResource CardStyle}"
+                            Margin="0,0,0,15">
                         <StackPanel>
                             <TextBlock Text="SCORE GLOBAL INDICATIF"
                                        Foreground="{StaticResource MutedBrush}"
-                                       FontSize="11" FontWeight="Bold"/>
+                                       FontSize="10"
+                                       FontWeight="Bold"/>
+
                             <TextBlock x:Name="BenchmarkGlobalScore"
                                        Text="-- / 100"
-                                       Foreground="#F04452"
-                                       FontSize="42" FontWeight="Bold"
-                                       Margin="0,8,0,4"/>
+                                       Foreground="#78A9FF"
+                                       FontSize="42"
+                                       FontWeight="Bold"
+                                       Margin="0,9,0,4"/>
+
                             <TextBlock Text="Indice calculé à partir des trois tests NEXUS."
                                        Foreground="{StaticResource MutedBrush}"
-                                       FontSize="12"/>
+                                       FontSize="11"/>
                         </StackPanel>
                     </Border>
 
-                    <Grid Margin="0,0,0,16">
+                    <Grid Margin="0,0,0,15">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
-                        <Border Background="{StaticResource CardBrush}"
-                                CornerRadius="14" Padding="18"
+                        <Border Style="{StaticResource CardStyle}"
                                 Margin="0,0,8,0">
                             <StackPanel>
                                 <TextBlock Text="CPU"
                                            Foreground="{StaticResource MutedBrush}"
-                                           FontSize="11" FontWeight="Bold"/>
+                                           FontSize="10"
+                                           FontWeight="Bold"/>
+
                                 <TextBlock x:Name="BenchmarkCpuResult"
-                                           Text="--" Foreground="#F04452"
-                                           FontSize="23" FontWeight="Bold"
+                                           Text="--"
+                                           Foreground="#78A9FF"
+                                           FontSize="24"
+                                           FontWeight="Bold"
                                            Margin="0,12,0,4"/>
+
                                 <TextBlock Text="opérations/s"
                                            Foreground="{StaticResource MutedBrush}"
                                            FontSize="10"/>
@@ -648,17 +1203,21 @@
                         </Border>
 
                         <Border Grid.Column="1"
-                                Background="{StaticResource CardBrush}"
-                                CornerRadius="14" Padding="18"
+                                Style="{StaticResource CardStyle}"
                                 Margin="4,0">
                             <StackPanel>
                                 <TextBlock Text="RAM"
                                            Foreground="{StaticResource MutedBrush}"
-                                           FontSize="11" FontWeight="Bold"/>
+                                           FontSize="10"
+                                           FontWeight="Bold"/>
+
                                 <TextBlock x:Name="BenchmarkRamResult"
-                                           Text="--" Foreground="#E6A04B"
-                                           FontSize="23" FontWeight="Bold"
+                                           Text="--"
+                                           Foreground="#E9AD68"
+                                           FontSize="24"
+                                           FontWeight="Bold"
                                            Margin="0,12,0,4"/>
+
                                 <TextBlock Text="MB/s"
                                            Foreground="{StaticResource MutedBrush}"
                                            FontSize="10"/>
@@ -666,17 +1225,21 @@
                         </Border>
 
                         <Border Grid.Column="2"
-                                Background="{StaticResource CardBrush}"
-                                CornerRadius="14" Padding="18"
+                                Style="{StaticResource CardStyle}"
                                 Margin="8,0,0,0">
                             <StackPanel>
                                 <TextBlock Text="SSD"
                                            Foreground="{StaticResource MutedBrush}"
-                                           FontSize="11" FontWeight="Bold"/>
+                                           FontSize="10"
+                                           FontWeight="Bold"/>
+
                                 <TextBlock x:Name="BenchmarkDiskResult"
-                                           Text="--" Foreground="#56D69B"
-                                           FontSize="23" FontWeight="Bold"
+                                           Text="--"
+                                           Foreground="#48C99A"
+                                           FontSize="24"
+                                           FontWeight="Bold"
                                            Margin="0,12,0,4"/>
+
                                 <TextBlock Text="MB/s (lecture)"
                                            Foreground="{StaticResource MutedBrush}"
                                            FontSize="10"/>
@@ -684,67 +1247,253 @@
                         </Border>
                     </Grid>
 
-                    <Border Background="{StaticResource CardBrush}"
-                            CornerRadius="14" Padding="22"
-                            Margin="0,0,0,16">
+                    <Border Style="{StaticResource CardStyle}"
+                            Margin="0,0,0,15">
                         <StackPanel>
                             <TextBlock Text="LANCER UN BENCHMARK COMPLET"
                                        Foreground="{StaticResource TextBrush}"
-                                       FontSize="16" FontWeight="Bold"/>
+                                       FontSize="16"
+                                       FontWeight="Bold"/>
+
                             <TextBlock Text="Le test sollicite temporairement le processeur, la mémoire et le disque."
                                        Foreground="{StaticResource MutedBrush}"
-                                       FontSize="12" TextWrapping="Wrap"
-                                       Margin="0,8,0,18"/>
+                                       FontSize="11"
+                                       TextWrapping="Wrap"
+                                       Margin="0,8,0,17"/>
+
                             <Button x:Name="RunBenchmarkButton"
                                     Content="⚡  LANCER LES TESTS"
                                     Click="RunBenchmark_Click"
-                                    Height="48"
-                                    Background="#A92532"
-                                    Foreground="White"
-                                    BorderThickness="0"
-                                    FontWeight="Bold"
-                                    Cursor="Hand"/>
+                                    Style="{StaticResource ActionButton}"
+                                    Height="45"/>
+
                             <TextBlock x:Name="BenchmarkStatus"
                                        Text="En attente d'un test."
                                        Foreground="{StaticResource MutedBrush}"
-                                       FontSize="12" Margin="0,14,0,0"/>
+                                       FontSize="11"
+                                       Margin="0,13,0,0"/>
                         </StackPanel>
                     </Border>
 
-                    <Border Background="{StaticResource CardBrush}"
-                            CornerRadius="14" Padding="22">
+                    <Border Style="{StaticResource CardStyle}">
                         <StackPanel>
                             <TextBlock Text="HISTORIQUE DES TESTS"
                                        Foreground="{StaticResource TextBrush}"
-                                       FontSize="15" FontWeight="Bold"
+                                       FontSize="15"
+                                       FontWeight="Bold"
                                        Margin="0,0,0,12"/>
+
                             <ListBox x:Name="BenchmarkHistory"
-                                     Background="Transparent"
-                                     Foreground="#DADAE0"
-                                     BorderThickness="0"
-                                     MinHeight="70" MaxHeight="180"/>
+                                     MinHeight="70"
+                                     MaxHeight="180"/>
                         </StackPanel>
                     </Border>
 
                     <TextBlock Text="Les scores sont indicatifs et servent à comparer les tests réalisés sur ce PC. Ils ne constituent pas une note universelle."
                                Foreground="{StaticResource MutedBrush}"
-                               FontSize="11" TextWrapping="Wrap"
+                               FontSize="10"
+                               TextWrapping="Wrap"
                                Margin="2,14,2,10"/>
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- PAGES EN CONSTRUCTION -->
+            <!-- OPTIMISATION -->
+            <ScrollViewer x:Name="OptimizationPage"
+                          Grid.Row="1"
+                          Visibility="Collapsed"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <Grid Margin="0,0,0,15">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="ÉTAT DES PERFORMANCES" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
+                            <TextBlock x:Name="OptimizationHealthValue" Text="En attente d’analyse" Foreground="{StaticResource TextBrush}" FontSize="21" FontWeight="Bold" Margin="0,7,0,0"/>
+                            <TextBlock Text="Mesures actualisées en direct. Les conseils restent informatifs et aucune action n’est lancée en arrière-plan." Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,5,12,0"/>
+                        </StackPanel>
+                        <Button x:Name="OptimizationScanButton" Grid.Column="1" Content="Analyser mon PC" Click="OptimizationScan_Click" Style="{StaticResource ActionButton}" Padding="20,0" VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <Grid Margin="0,0,0,15">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,6,0"><StackPanel><TextBlock Text="CPU" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/><TextBlock x:Name="OptimizationCpuValue" Text="-- %" Foreground="#78A9FF" FontSize="27" FontWeight="Bold" Margin="0,8,0,2"/><TextBlock Text="Utilisation actuelle" Foreground="{StaticResource MutedBrush}" FontSize="10"/></StackPanel></Border>
+                        <Border Grid.Column="1" Style="{StaticResource CardStyle}" Margin="6,0"><StackPanel><TextBlock Text="RAM" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/><TextBlock x:Name="OptimizationRamValue" Text="-- %" Foreground="#E9AD68" FontSize="27" FontWeight="Bold" Margin="0,8,0,2"/><TextBlock x:Name="OptimizationRamDetail" Text="Mémoire indisponible" Foreground="{StaticResource MutedBrush}" FontSize="10"/></StackPanel></Border>
+                        <Border Grid.Column="2" Style="{StaticResource CardStyle}" Margin="6,0"><StackPanel><TextBlock Text="ESPACE LIBRE" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/><TextBlock x:Name="OptimizationStorageValue" Text="-- GB" Foreground="#48C99A" FontSize="27" FontWeight="Bold" Margin="0,8,0,2"/><TextBlock x:Name="OptimizationStorageDetail" Text="Stockage indisponible" Foreground="{StaticResource MutedBrush}" FontSize="10"/></StackPanel></Border>
+                        <Border Grid.Column="3" Style="{StaticResource CardStyle}" Margin="6,0,0,0"><StackPanel><TextBlock Text="DÉMARRAGE" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/><TextBlock x:Name="OptimizationStartupValue" Text="—" Foreground="#78A9FF" FontSize="27" FontWeight="Bold" Margin="0,8,0,2"/><TextBlock Text="Entrées détectées" Foreground="{StaticResource MutedBrush}" FontSize="10"/></StackPanel></Border>
+                    </Grid>
+
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,15">
+                        <StackPanel>
+                            <TextBlock Text="ANALYSE DU PC" Foreground="{StaticResource TextBrush}" FontSize="16" FontWeight="Bold"/>
+                            <TextBlock x:Name="OptimizationScanResult" Text="Lancez une analyse pour examiner les fichiers temporaires, le démarrage et les applications gourmandes." Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,7,0,2"/>
+                            <TextBlock x:Name="OptimizationScanDetail" Text="Les éléments de la corbeille seront seulement signalés. Rien n’est supprimé pendant l’analyse." Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,10"/>
+                            <ProgressBar x:Name="OptimizationProgress" Height="4" IsIndeterminate="True" Visibility="Collapsed" Margin="0,0,0,10"/>
+                            <TextBlock x:Name="OptimizationAnalysisItems" Text="Aucun résultat pour le moment." Foreground="{StaticResource TextBrush}" FontSize="11" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}" Margin="0,0,0,15">
+                        <StackPanel>
+                            <TextBlock Text="PLAN D’ACTION CONSEILLÉ" Foreground="{StaticResource TextBrush}" FontSize="16" FontWeight="Bold"/>
+                            <TextBlock x:Name="OptimizationRecommendationSummary"
+                                       Text="Lancez l’analyse : NEXUS proposera des actions adaptées aux mesures de votre PC."
+                                       Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,12"/>
+                            <StackPanel x:Name="OptimizationRecommendationList"/>
+                            <TextBlock x:Name="OptimizationActionStatus" Text=""
+                                       Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Margin="0,0,0,15">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,7,0"><StackPanel>
+                            <TextBlock Text="NETTOYAGE TEMPORAIRE" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
+                            <TextBlock Text="Analyse les emplacements temporaires accessibles. Les fichiers actifs ou protégés peuvent être ignorés." Foreground="{StaticResource TextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,12"/>
+                            <Button Content="Ouvrir le nettoyeur" Click="OpenCleaner_Click" Style="{StaticResource ActionButton}" HorizontalAlignment="Left"/>
+                        </StackPanel></Border>
+                        <Border Grid.Column="1" Style="{StaticResource CardStyle}" Margin="7,0,0,0"><StackPanel>
+                            <TextBlock Text="GESTION DU DÉMARRAGE" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
+                            <TextBlock Text="Consultez les entrées détectées puis gérez leur activation dans les paramètres Windows. NEXUS ne modifie pas le registre." Foreground="{StaticResource TextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,12"/>
+                            <Button Content="Gérer les applications" Click="OpenStartupSettings_Click" Style="{StaticResource ActionButton}" HorizontalAlignment="Left"/>
+                        </StackPanel></Border>
+                    </Grid>
+                    <Grid Margin="0,0,0,15">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,7,0"><StackPanel>
+                            <TextBlock Text="APPLICATIONS GOURMANDES" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
+                            <TextBlock Text="Repérez les processus qui consomment des ressources. Aucun processus n’est arrêté automatiquement." Foreground="{StaticResource TextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,12"/>
+                            <Button Content="Ouvrir le Gestionnaire des tâches" Click="OpenTaskManager_Click" Style="{StaticResource ActionButton}" HorizontalAlignment="Left"/>
+                        </StackPanel></Border>
+                        <Border Grid.Column="1" Style="{StaticResource CardStyle}" Margin="7,0,0,0"><StackPanel>
+                            <TextBlock Text="STOCKAGE &amp; CONSEILS" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
+                            <TextBlock Text="Vérifiez l’espace disponible et utilisez les outils Windows pour examiner les fichiers volumineux et l’assistant de stockage." Foreground="{StaticResource TextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,12"/>
+                            <Button Content="Ouvrir Stockage Windows" Click="OpenStorageSettings_Click" Style="{StaticResource ActionButton}" HorizontalAlignment="Left"/>
+                        </StackPanel></Border>
+                    </Grid>
+                    <TextBlock Text="Les gains dépendent de la configuration et de l’usage du PC. NEXUS ne promet pas d’augmentation artificielle des performances." Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="3,0,3,14"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- PAGES DYNAMIQUES : FILE MANAGER, NOTES, SETTINGS, ETC. -->
             <Grid x:Name="PlaceholderPage"
                   Grid.Row="1"
                   Visibility="Collapsed">
+
                 <TextBlock x:Name="PlaceholderMessage"
                            Text="Cette fonctionnalité sera bientôt disponible."
                            Foreground="{StaticResource MutedBrush}"
-                           FontSize="15"
+                           FontSize="14"
                            HorizontalAlignment="Center"
-                           VerticalAlignment="Center"/>
+                           VerticalAlignment="Center"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Margin="20"/>
             </Grid>
 
         </Grid>
+        </Grid>
+
+        <Grid x:Name="StartupLoadingOverlay" Background="#0B0D12" Visibility="Visible" Opacity="0">
+            <Grid IsHitTestVisible="False">
+                <Ellipse Width="600" Height="600" HorizontalAlignment="Left" VerticalAlignment="Top"
+                         Margin="-270,-350,0,0" Opacity="0.25">
+                    <Ellipse.Fill>
+                        <RadialGradientBrush>
+                            <GradientStop Color="#694C8DFF" Offset="0"/>
+                            <GradientStop Color="#004C8DFF" Offset="1"/>
+                        </RadialGradientBrush>
+                    </Ellipse.Fill>
+                </Ellipse>
+                <Ellipse Width="680" Height="680" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                         Margin="0,0,-330,-420" Opacity="0.18">
+                    <Ellipse.Fill>
+                        <RadialGradientBrush>
+                            <GradientStop Color="#453C6EB3" Offset="0"/>
+                            <GradientStop Color="#003C6EB3" Offset="1"/>
+                        </RadialGradientBrush>
+                    </Ellipse.Fill>
+                </Ellipse>
+            </Grid>
+            <Border x:Name="StartupLoadingCard" Width="690" MaxWidth="760" Margin="28" Padding="52,42"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="#11151D" BorderBrush="#293141" BorderThickness="1" CornerRadius="26">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="46" ShadowDepth="10" Opacity="0.30"/>
+                </Border.Effect>
+                <StackPanel>
+                    <Grid Width="82" Height="82" HorizontalAlignment="Center" Margin="0,0,0,20">
+                        <Ellipse x:Name="StartupLogoRing" Stroke="#79A8FF" StrokeThickness="1.5"
+                                 Fill="Transparent" Opacity="0.8"/>
+                        <Border x:Name="StartupLogo" Width="60" Height="60" CornerRadius="18"
+                                Background="#1D3558" BorderBrush="#456EA8" BorderThickness="1"
+                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="N" Foreground="#91B8FF" FontSize="37" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </Grid>
+                    <TextBlock Text="N E X U S   /   D E S K T O P" Foreground="#83ADFA"
+                               FontSize="10" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,13"/>
+                    <TextBlock x:Name="StartupLoadingTitle" Text="Préparation de votre espace"
+                               Foreground="#F5F6F8" FontSize="28" FontWeight="SemiBold"
+                               TextAlignment="Center" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="StartupLoadingMessage" Text="NEXUS démarre et prépare vos outils de contrôle."
+                               Foreground="#A3AAB7" FontSize="13" TextAlignment="Center"
+                               TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,10,0,25"/>
+                    <Grid x:Name="StartupProgressTrack" Height="8" ClipToBounds="True">
+                        <Border Background="#242A35" CornerRadius="5"/>
+                        <Border x:Name="StartupProgressFill" Width="0" HorizontalAlignment="Left"
+                                CornerRadius="5" ClipToBounds="True">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#3977E5" Offset="0"/>
+                                    <GradientStop Color="#81AEFF" Offset="0.55"/>
+                                    <GradientStop Color="#4C8DFF" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Border Width="72" HorizontalAlignment="Left" CornerRadius="5">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                        <GradientStop Color="#00FFFFFF" Offset="0"/>
+                                        <GradientStop Color="#99FFFFFF" Offset="0.5"/>
+                                        <GradientStop Color="#00FFFFFF" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <Border.RenderTransform>
+                                    <TranslateTransform x:Name="StartupProgressSheenTransform" X="-70"/>
+                                </Border.RenderTransform>
+                            </Border>
+                        </Border>
+                    </Grid>
+                    <Grid Margin="0,10,0,22">
+                        <TextBlock x:Name="StartupStageLabel" Text="INITIALISATION" Foreground="#737D8D"
+                                   FontSize="9" FontWeight="Bold" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="StartupProgressPercent" Text="0 %" Foreground="#AAB4C4"
+                                   FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                    </Grid>
+                    <Border Background="#171C25" BorderBrush="#282F3C" BorderThickness="1"
+                            CornerRadius="13" Padding="16,13">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="26"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="✦" Foreground="#83ADFA" FontSize="15" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="CONSEIL NEXUS" Foreground="#7F8999" FontSize="9" FontWeight="Bold"/>
+                                <TextBlock x:Name="StartupLoadingTip" Text="Surveillez les performances depuis le Monitoring."
+                                           Foreground="#D0D5DE" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </Grid>
+        </Grid>
     </Grid>
 </Window>
+

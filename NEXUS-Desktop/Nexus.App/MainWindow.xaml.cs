@@ -3,12 +3,14 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Diagnostics;
+using Microsoft.Win32;
 using System.Runtime.InteropServices;
 using System.Management;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using Path = System.IO.Path;
@@ -29,8 +31,35 @@ namespace Nexus.App
         private int _gpuRefreshTicks;
         private const int MaxPoints = 60;
 
-        // FILE MANAGER
+        // TUTORIEL
+        private bool _tutorialCompleted;
+        private const int CurrentTutorialVersion = 5;
+        private int _tutorialVersion;
+        private Grid? _tutorialOverlay;
+        private System.Windows.Shapes.Path? _tutorialShade;
+        private Border? _tutorialHighlight;
+        private Border? _tutorialCard;
+        private FrameworkElement? _tutorialTarget;
+        private DispatcherTimer? _tutorialHighlightTimer;
+        private int _tutorialStep;
 
+        // ÉCRAN DE DÉMARRAGE
+        private DispatcherTimer? _startupLoadingTimer;
+        private Stopwatch? _startupClock;
+        private bool _startupWelcomeShown;
+        private bool _firstRunAtStartup;
+        private int _startupTipIndex = -1;
+        private bool _startupSheenStarted;
+        private static readonly string[] StartupTips =
+        {
+            "Surveillez les courbes CPU, mémoire et GPU depuis le Monitoring.",
+            "Le Benchmark mesure les performances de votre PC sans modifier vos fichiers.",
+            "La page Optimisation propose des actions adaptées aux mesures de votre ordinateur.",
+            "Vérifiez les applications au démarrage avant de les désactiver dans Windows.",
+            "Le nettoyeur analyse les fichiers temporaires et demande confirmation avant suppression."
+        };
+
+        // FILE MANAGER
         private ListView? _fileList;
         private TextBox? _addressBox;
         private TextBox? _fileSearchBox;
@@ -40,7 +69,6 @@ namespace Nexus.App
         private string _currentFolder = "";
         private readonly List<string> _backHistory = new();
         private readonly List<string> _forwardHistory = new();
-
         private List<string> _clipboardFiles = new();
         private bool _clipboardIsCut = false;
 
@@ -55,7 +83,6 @@ namespace Nexus.App
         }
 
         // CLEANER
-
         private class CleanerCategory
         {
             public string Name { get; set; } = "";
@@ -67,8 +94,16 @@ namespace Nexus.App
             public TextBlock? SizeLabel { get; set; }
         }
 
-        // SETTINGS
+        private sealed class OptimizationRecommendation
+        {
+            public string Priority { get; init; } = "À examiner";
+            public string Title { get; init; } = "";
+            public string Description { get; init; } = "";
+            public string ButtonText { get; init; } = "Ouvrir";
+            public required Action Execute { get; init; }
+        }
 
+        // SETTINGS
         private readonly string _settingsFolder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "NEXUS");
@@ -80,14 +115,13 @@ namespace Nexus.App
 
         private bool _loadingSettings;
         private bool _darkTheme = true;
-        private string _accentColor = "#A92532";
+        private string _accentColor = "#4C8DFF";
 
         private CheckBox? _darkThemeCheck;
         private ComboBox? _accentSelector;
         private TextBlock? _settingsStatus;
 
         // APP LAUNCHER
-
         private class AppEntry
         {
             public string Name { get; set; } = "";
@@ -98,6 +132,8 @@ namespace Nexus.App
         public MainWindow()
         {
             InitializeComponent();
+            SetActiveNavigation(DashboardNavButton);
+            Loaded += MainWindow_Loaded;
 
             LoadSettings();
             ApplyTheme();
@@ -114,6 +150,719 @@ namespace Nexus.App
             _timer.Start();
 
             UpdateSystemInformation(null, EventArgs.Empty);
+        }
+
+        // TUTORIEL ET ANIMATIONS
+
+        private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+        {
+            _firstRunAtStartup = !_tutorialCompleted;
+            ApplicationShell.Visibility = Visibility.Collapsed;
+            StartupLoadingOverlay.Visibility = Visibility.Visible;
+            BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(460))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+            AnimateStartupElement(WindowTitleBar, 420, 4);
+
+            AnimateStartupElement(StartupLoadingOverlay, 560, 0);
+            AnimateStartupElement(StartupLoadingCard, 680, 24, 70,
+                new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.12 });
+            AnimateStartupMark();
+            SetStartupTip(StartupTips[0], animate: false);
+            _startupClock = Stopwatch.StartNew();
+            _startupLoadingTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(16)
+            };
+            _startupLoadingTimer.Tick += StartupLoadingTimer_Tick;
+            _startupLoadingTimer.Start();
+        }
+
+        private static void AnimateStartupElement(
+            FrameworkElement element,
+            int durationMs,
+            double offsetY,
+            int delayMs = 0,
+            IEasingFunction? easing = null)
+        {
+            element.BeginAnimation(UIElement.OpacityProperty, null);
+            element.Opacity = 0;
+            element.RenderTransform = new TranslateTransform(0, offsetY);
+
+            easing ??= new CubicEase { EasingMode = EasingMode.EaseOut };
+            element.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation
+            {
+                From = 0,
+                To = 1,
+                Duration = TimeSpan.FromMilliseconds(durationMs),
+                BeginTime = TimeSpan.FromMilliseconds(delayMs),
+                EasingFunction = easing
+            });
+            element.RenderTransform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation
+            {
+                From = offsetY,
+                To = 0,
+                Duration = TimeSpan.FromMilliseconds(durationMs),
+                BeginTime = TimeSpan.FromMilliseconds(delayMs),
+                EasingFunction = easing
+            });
+        }
+
+        private void AnimateStartupMark()
+        {
+            ScaleTransform scale = new ScaleTransform(0.74, 0.74);
+            StartupLogo.RenderTransformOrigin = new Point(0.5, 0.5);
+            StartupLogo.RenderTransform = scale;
+            BackEase easing = new BackEase
+            {
+                EasingMode = EasingMode.EaseOut,
+                Amplitude = 0.24
+            };
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.74, 1, TimeSpan.FromMilliseconds(760))
+            {
+                BeginTime = TimeSpan.FromMilliseconds(120),
+                EasingFunction = easing
+            });
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.74, 1, TimeSpan.FromMilliseconds(760))
+            {
+                BeginTime = TimeSpan.FromMilliseconds(120),
+                EasingFunction = easing
+            });
+            StartupLogoRing.RenderTransformOrigin = new Point(0.5, 0.5);
+            ScaleTransform ringScale = new ScaleTransform(0.72, 0.72);
+            StartupLogoRing.RenderTransform = ringScale;
+            ringScale.BeginAnimation(ScaleTransform.ScaleXProperty,
+                new DoubleAnimation(0.72, 1.24, TimeSpan.FromMilliseconds(1200))
+                {
+                    BeginTime = TimeSpan.FromMilliseconds(180),
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+            ringScale.BeginAnimation(ScaleTransform.ScaleYProperty,
+                new DoubleAnimation(0.72, 1.24, TimeSpan.FromMilliseconds(1200))
+                {
+                    BeginTime = TimeSpan.FromMilliseconds(180),
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+            StartupLogoRing.BeginAnimation(UIElement.OpacityProperty,
+                new DoubleAnimation(0.8, 0, TimeSpan.FromMilliseconds(1200))
+                {
+                    BeginTime = TimeSpan.FromMilliseconds(180)
+                });
+        }
+
+        private void AnimateDashboardSections()
+        {
+            if (DashboardPage.Content is not Panel panel)
+                return;
+
+            int index = 0;
+            foreach (UIElement child in panel.Children)
+            {
+                if (child is FrameworkElement element)
+                    AnimateStartupElement(element, 480, 12, 170 + index++ * 90);
+            }
+        }
+
+        private void StartupLoadingTimer_Tick(object? sender, EventArgs e)
+        {
+            if (_startupClock == null || _startupLoadingTimer == null)
+                return;
+
+            if (!_startupSheenStarted && StartupProgressTrack.ActualWidth > 0)
+            {
+                _startupSheenStarted = true;
+                StartupProgressSheenTransform.BeginAnimation(TranslateTransform.XProperty,
+                    new DoubleAnimation(-70, StartupProgressTrack.ActualWidth + 70,
+                        TimeSpan.FromMilliseconds(1250))
+                    {
+                        RepeatBehavior = RepeatBehavior.Forever,
+                        EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
+                    });
+            }
+
+            if (_startupWelcomeShown)
+            {
+                if (_startupClock.ElapsedMilliseconds >= 900)
+                    CompleteStartupLoading();
+                return;
+            }
+
+            long elapsed = _startupClock.ElapsedMilliseconds;
+            double progress = Math.Clamp(elapsed / 5000d, 0, 1);
+            double easedProgress = 1 - Math.Pow(1 - progress, 1.35);
+            StartupProgressFill.Width = StartupProgressTrack.ActualWidth * easedProgress;
+            StartupProgressPercent.Text = $"{progress * 100:F0} %";
+            StartupStageLabel.Text = elapsed < 1200 ? "INITIALISATION" : "PRÉPARATION DE VOTRE ESPACE";
+
+            int tipIndex = (int)(elapsed / 1150) % StartupTips.Length;
+            if (tipIndex != _startupTipIndex)
+            {
+                _startupTipIndex = tipIndex;
+                SetStartupTip(StartupTips[tipIndex]);
+            }
+
+            if (elapsed >= 5000)
+                ShowStartupWelcome();
+        }
+
+        private void SetStartupTip(string text, bool animate = true)
+        {
+            if (!animate)
+            {
+                StartupLoadingTip.Text = text;
+                StartupLoadingTip.Opacity = 1;
+                return;
+            }
+
+            StartupLoadingTip.BeginAnimation(UIElement.OpacityProperty, null);
+            StartupLoadingTip.Opacity = 0;
+            StartupLoadingTip.Text = text;
+            StartupLoadingTip.BeginAnimation(UIElement.OpacityProperty,
+                new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+        }
+
+        private void ShowStartupWelcome()
+        {
+            _startupWelcomeShown = true;
+            _startupClock?.Restart();
+            StartupProgressFill.Width = StartupProgressTrack.ActualWidth;
+            StartupProgressPercent.Text = "100 %";
+            StartupStageLabel.Text = "PRÊT";
+            StartupLoadingTitle.Text = "Bienvenue dans NEXUS";
+            StartupLoadingMessage.Text = _firstRunAtStartup
+                ? "Votre espace est prêt. Le guide de découverte va commencer."
+                : "Votre espace est prêt. Ouverture de l’application…";
+
+            AnimateStartupElement(StartupLoadingTitle, 420, 12,
+                easing: new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.12 });
+            AnimateStartupElement(StartupLoadingMessage, 420, 9, 80);
+            SetStartupTip(_firstRunAtStartup
+                ? "Votre guide de découverte va commencer."
+                : "Votre espace est prêt. Ouverture de NEXUS…");
+        }
+
+        private void CompleteStartupLoading()
+        {
+            _startupLoadingTimer?.Stop();
+            _startupClock?.Stop();
+
+            DoubleAnimation fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(340))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            };
+            fadeOut.Completed += (_, _) =>
+            {
+                StartupLoadingOverlay.Visibility = Visibility.Collapsed;
+                StartupLoadingOverlay.BeginAnimation(UIElement.OpacityProperty, null);
+                StartupLoadingOverlay.Opacity = 1;
+
+                ApplicationShell.Visibility = Visibility.Visible;
+                SetActiveNavigation(DashboardNavButton);
+
+                if (_firstRunAtStartup)
+                {
+                    OpenTutorial();
+                }
+                else
+                {
+                    AnimateStartupElement(ApplicationShell, 620, 18,
+                        easing: new CubicEase { EasingMode = EasingMode.EaseOut });
+                    AnimateDashboardSections();
+                }
+            };
+            StartupLoadingOverlay.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+        }
+
+        private void TitleBar_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            if (e.ClickCount == 2)
+            {
+                ToggleMaximizeWindow_Click(sender, e);
+                return;
+            }
+
+            if (e.LeftButton == System.Windows.Input.MouseButtonState.Pressed)
+                DragMove();
+        }
+
+        private void MinimizeWindow_Click(object sender, RoutedEventArgs e)
+        {
+            WindowState = WindowState.Minimized;
+        }
+
+        private void ToggleMaximizeWindow_Click(object sender, RoutedEventArgs e)
+        {
+            WindowState = WindowState == WindowState.Maximized
+                ? WindowState.Normal
+                : WindowState.Maximized;
+        }
+
+        private void CloseWindow_Click(object sender, RoutedEventArgs e)
+        {
+            Close();
+        }
+
+        private void AnimatePage(FrameworkElement page)
+        {
+            if (page == null || !page.IsVisible)
+                return;
+
+            page.BeginAnimation(UIElement.OpacityProperty, null);
+            page.Opacity = 0;
+            page.RenderTransform = new TranslateTransform(0, 18);
+
+            CubicEase ease = new CubicEase
+            {
+                EasingMode = EasingMode.EaseOut
+            };
+
+            DoubleAnimation fade = new DoubleAnimation
+            {
+                From = 0,
+                To = 1,
+                Duration = TimeSpan.FromMilliseconds(380),
+                EasingFunction = ease
+            };
+
+            DoubleAnimation slide = new DoubleAnimation
+            {
+                From = 18,
+                To = 0,
+                Duration = TimeSpan.FromMilliseconds(480),
+                EasingFunction = ease
+            };
+
+            page.BeginAnimation(UIElement.OpacityProperty, fade);
+            page.RenderTransform.BeginAnimation(
+                TranslateTransform.YProperty, slide);
+        }
+
+        private void OpenTutorial(bool force = false)
+        {
+            if (_tutorialCompleted && !force)
+                return;
+
+            // Le guide est intégré à la zone de contenu, sous la barre de titre.
+            Grid host = MainStage;
+
+            if (_tutorialOverlay != null)
+            {
+                if (!host.Children.Contains(_tutorialOverlay))
+                    host.Children.Add(_tutorialOverlay);
+                Grid.SetRow(_tutorialOverlay, 0);
+                Grid.SetColumn(_tutorialOverlay, 0);
+                Grid.SetRowSpan(_tutorialOverlay, Math.Max(1, host.RowDefinitions.Count));
+                Grid.SetColumnSpan(_tutorialOverlay, Math.Max(1, host.ColumnDefinitions.Count));
+                _tutorialOverlay.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                _tutorialOverlay = CreateTutorialOverlay();
+                Grid.SetRow(_tutorialOverlay, 0);
+                Grid.SetColumn(_tutorialOverlay, 0);
+                Grid.SetRowSpan(_tutorialOverlay, Math.Max(1, host.RowDefinitions.Count));
+                Grid.SetColumnSpan(_tutorialOverlay, Math.Max(1, host.ColumnDefinitions.Count));
+                host.Children.Add(_tutorialOverlay);
+            }
+
+            _tutorialStep = 0;
+            ShowTutorialStep();
+        }
+
+        private Grid CreateTutorialOverlay()
+        {
+            Grid overlay = new Grid
+            {
+                Background = Brushes.Transparent,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch
+            };
+
+            _tutorialShade = new System.Windows.Shapes.Path
+            {
+                Fill = new SolidColorBrush(Color.FromArgb(172, 5, 7, 12)),
+                Stretch = Stretch.Fill,
+                IsHitTestVisible = true
+            };
+            overlay.Children.Add(_tutorialShade);
+
+            _tutorialHighlight = new Border
+            {
+                CornerRadius = new CornerRadius(10),
+                BorderThickness = new Thickness(3),
+                BorderBrush = new SolidColorBrush(GetAccent()),
+                Background = new SolidColorBrush(Color.FromArgb(30, 76, 141, 255)),
+                IsHitTestVisible = false,
+                Effect = new System.Windows.Media.Effects.DropShadowEffect
+                {
+                    Color = GetAccent(),
+                    BlurRadius = 20,
+                    ShadowDepth = 0,
+                    Opacity = 0.9
+                }
+            };
+            overlay.Children.Add(_tutorialHighlight);
+
+            Border card = new Border
+            {
+                Name = "TutorialCard",
+                Width = 520,
+                MaxWidth = 620,
+                MaxHeight = 430,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(24),
+                Padding = new Thickness(26),
+                CornerRadius = new CornerRadius(18),
+                Background = new SolidColorBrush(Color.FromRgb(25, 27, 34)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(65, 69, 82)),
+                BorderThickness = new Thickness(1),
+                Effect = new System.Windows.Media.Effects.DropShadowEffect
+                {
+                    BlurRadius = 28,
+                    ShadowDepth = 5,
+                    Opacity = 0.42
+                }
+            };
+            _tutorialCard = card;
+
+            Grid cardLayout = new Grid();
+            cardLayout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            cardLayout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            cardLayout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            cardLayout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            TextBlock brand = new TextBlock
+            {
+                Text = "N E X U S   /   GUIDE DE DÉCOUVERTE",
+                FontSize = 10,
+                FontWeight = FontWeights.Bold,
+                Foreground = new SolidColorBrush(GetAccent()),
+                Margin = new Thickness(0, 0, 78, 13)
+            };
+            Grid.SetRow(brand, 0);
+            cardLayout.Children.Add(brand);
+
+            TextBlock heading = new TextBlock
+            {
+                Name = "TutorialHeading",
+                FontSize = 21,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = Brushes.White,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 10)
+            };
+            Grid.SetRow(heading, 1);
+            cardLayout.Children.Add(heading);
+
+            TextBlock description = new TextBlock
+            {
+                Name = "TutorialDescription",
+                FontSize = 13,
+                LineHeight = 20,
+                Foreground = new SolidColorBrush(Color.FromRgb(190, 194, 204)),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 18)
+            };
+            Grid.SetRow(description, 2);
+            cardLayout.Children.Add(description);
+
+            Grid footer = new Grid();
+            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            TextBlock progress = new TextBlock
+            {
+                Name = "TutorialProgress",
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = new SolidColorBrush(Color.FromRgb(135, 141, 155)),
+                FontSize = 10,
+                FontWeight = FontWeights.SemiBold
+            };
+            Grid.SetColumn(progress, 0);
+            footer.Children.Add(progress);
+
+            Button previous = new Button
+            {
+                Name = "TutorialPrevious",
+                Content = "←",
+                Width = 38,
+                Height = 36,
+                Margin = new Thickness(0, 0, 8, 0),
+                Background = new SolidColorBrush(Color.FromRgb(47, 50, 60)),
+                Foreground = Brushes.White,
+                BorderThickness = new Thickness(0),
+                Cursor = System.Windows.Input.Cursors.Hand
+            };
+            previous.Click += (_, _) =>
+            {
+                if (_tutorialStep > 0)
+                {
+                    _tutorialStep--;
+                    ShowTutorialStep();
+                }
+            };
+            Grid.SetColumn(previous, 1);
+            footer.Children.Add(previous);
+
+            Button next = new Button
+            {
+                Name = "TutorialNext",
+                Content = "Suivant  →",
+                MinWidth = 112,
+                Height = 36,
+                Padding = new Thickness(13, 5, 13, 5),
+                Background = new SolidColorBrush(GetAccent()),
+                Foreground = Brushes.White,
+                BorderThickness = new Thickness(0),
+                FontWeight = FontWeights.SemiBold,
+                Cursor = System.Windows.Input.Cursors.Hand
+            };
+            next.Click += (_, _) =>
+            {
+                if (_tutorialStep < 7)
+                {
+                    _tutorialStep++;
+                    ShowTutorialStep();
+                }
+                else
+                {
+                    FinishTutorial();
+                }
+            };
+            Grid.SetColumn(next, 2);
+            footer.Children.Add(next);
+
+            Grid.SetRow(footer, 3);
+            cardLayout.Children.Add(footer);
+            card.Child = cardLayout;
+            overlay.Children.Add(card);
+
+            // Bouton de fermeture discret en haut à droite de la carte.
+            Button close = new Button
+            {
+                Content = "Passer",
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, -4, 0, 0),
+                Padding = new Thickness(10, 5, 10, 5),
+                Background = Brushes.Transparent,
+                Foreground = new SolidColorBrush(Color.FromRgb(160, 165, 176)),
+                BorderThickness = new Thickness(0),
+                Cursor = System.Windows.Input.Cursors.Hand
+            };
+            close.Click += (_, _) => FinishTutorial();
+            Grid.SetRow(close, 0);
+            cardLayout.Children.Add(close);
+
+            overlay.SizeChanged += (_, _) => UpdateTutorialHighlight();
+
+            return overlay;
+        }
+
+        private void ShowTutorialStep()
+        {
+            if (_tutorialOverlay == null)
+                return;
+
+            string[] titles =
+            {
+                "Bienvenue sur NEXUS",
+                "Accueil — votre aperçu",
+                "Monitoring — le suivi en direct",
+                "Matériel — votre configuration",
+                "Benchmark — tester les performances",
+                "Optimisation PC — entretenir votre ordinateur",
+                "Applications — vos logiciels",
+                "Fichiers — votre explorateur"
+            };
+
+            string[] descriptions =
+            {
+                "Le guide va parcourir les principales pages de NEXUS. À chaque étape, la page correspondante s'affiche derrière ce panneau. Utilisez Suivant pour continuer.",
+                "C'est votre page d'accueil. Elle rassemble les informations importantes : utilisation du processeur, mémoire vive, carte graphique et stockage. Les valeurs évoluent automatiquement.",
+                "Cette page permet de suivre l'activité de votre PC en temps réel. Les courbes montrent l'évolution du processeur, de la mémoire et du GPU au fil du temps.",
+                "Retrouvez ici les informations détectées sur votre ordinateur : processeur, carte graphique, mémoire vive, disque et version de Windows.",
+                "Le Benchmark lance des tests CPU, RAM et disque afin d'obtenir des résultats et un score global. Évitez de lancer un test pendant que le guide est affiché.",
+                "Le Performance Center suit l'utilisation CPU, RAM et stockage, analyse les fichiers temporaires sans les supprimer et donne accès aux réglages Windows de démarrage, stockage, alimentation et mises à jour.",
+                "App Launcher recense les raccourcis des applications Windows. Utilisez la recherche pour filtrer la liste, puis double-cliquez sur une application pour l'ouvrir.",
+                "File Manager permet de parcourir les lecteurs et dossiers de votre ordinateur. Vous pouvez naviguer dans l'arborescence et gérer vos fichiers depuis cette page."
+            };
+
+            switch (_tutorialStep)
+            {
+                case 0:
+                case 1:
+                    Dashboard_Click(this, new RoutedEventArgs());
+                    break;
+                case 2:
+                    Monitor_Click(this, new RoutedEventArgs());
+                    break;
+                case 3:
+                    Hardware_Click(this, new RoutedEventArgs());
+                    break;
+                case 4:
+                    Benchmark_Click(this, new RoutedEventArgs());
+                    break;
+                case 5:
+                    Optimization_Click(this, new RoutedEventArgs());
+                    break;
+                case 6:
+                    Launcher_Click(this, new RoutedEventArgs());
+                    break;
+                case 7:
+                    Files_Click(this, new RoutedEventArgs());
+                    break;
+            }
+
+            ScrollViewer? tutorialPage = _tutorialStep switch
+            {
+                0 or 1 => DashboardPage,
+                2 => MonitorPage,
+                3 => HardwarePage,
+                4 => BenchmarkPage,
+                5 => OptimizationPage,
+                6 => AppLauncherPage,
+                _ => null
+            };
+            tutorialPage?.ScrollToTop();
+
+            _tutorialTarget = _tutorialStep switch
+            {
+                0 => PageTitle,
+                1 => (FrameworkElement?)FindVisualAncestor<Border>(DashboardCpuChart) ?? DashboardCpuChart,
+                2 => (FrameworkElement?)FindVisualAncestor<Border>(CpuChart) ?? CpuChart,
+                3 => (FrameworkElement?)FindVisualAncestor<Border>(HardwareCpu) ?? HardwareCpu,
+                4 => (FrameworkElement?)FindVisualAncestor<Border>(RunBenchmarkButton) ?? RunBenchmarkButton,
+                5 => OptimizationScanButton,
+                6 => (FrameworkElement?)FindVisualAncestor<Border>(SearchAppsBox) ?? SearchAppsBox,
+                7 => _fileList == null
+                    ? _addressBox
+                    : (FrameworkElement?)FindVisualAncestor<Border>(_fileList) ?? _fileList,
+                _ => PageTitle
+            };
+
+            TextBlock? heading = FindTutorialElement<TextBlock>("TutorialHeading");
+            TextBlock? description = FindTutorialElement<TextBlock>("TutorialDescription");
+            TextBlock? progress = FindTutorialElement<TextBlock>("TutorialProgress");
+            Button? previous = FindTutorialElement<Button>("TutorialPrevious");
+            Button? next = FindTutorialElement<Button>("TutorialNext");
+
+            if (heading != null) heading.Text = titles[_tutorialStep];
+            if (description != null) description.Text = descriptions[_tutorialStep];
+            if (progress != null) progress.Text = $"ÉTAPE {_tutorialStep + 1} / {titles.Length}";
+            if (previous != null) previous.Visibility = _tutorialStep == 0 ? Visibility.Collapsed : Visibility.Visible;
+            if (next != null) next.Content = _tutorialStep == titles.Length - 1 ? "Terminer  ✓" : "Suivant  →";
+
+            _tutorialOverlay.Visibility = Visibility.Visible;
+            _tutorialOverlay.Opacity = 0;
+            DoubleAnimation fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(240));
+            _tutorialOverlay.BeginAnimation(UIElement.OpacityProperty, fade);
+
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(UpdateTutorialHighlight));
+            _tutorialHighlightTimer?.Stop();
+            _tutorialHighlightTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(520)
+            };
+            _tutorialHighlightTimer.Tick += (_, _) =>
+            {
+                _tutorialHighlightTimer.Stop();
+                UpdateTutorialHighlight();
+            };
+            _tutorialHighlightTimer.Start();
+        }
+
+        private static T? FindVisualAncestor<T>(DependencyObject element) where T : DependencyObject
+        {
+            DependencyObject? current = VisualTreeHelper.GetParent(element);
+            while (current != null)
+            {
+                if (current is T match)
+                    return match;
+                current = VisualTreeHelper.GetParent(current);
+            }
+            return null;
+        }
+
+        private void UpdateTutorialHighlight()
+        {
+            if (_tutorialOverlay == null || _tutorialShade == null || _tutorialHighlight == null ||
+                _tutorialCard == null || _tutorialTarget == null ||
+                _tutorialOverlay.Visibility != Visibility.Visible ||
+                _tutorialOverlay.ActualWidth <= 0 || _tutorialOverlay.ActualHeight <= 0 ||
+                !_tutorialTarget.IsVisible || _tutorialTarget.ActualWidth <= 0 || _tutorialTarget.ActualHeight <= 0)
+                return;
+
+            try
+            {
+                Rect bounds = _tutorialTarget.TransformToVisual(_tutorialOverlay)
+                    .TransformBounds(new Rect(new Point(0, 0), _tutorialTarget.RenderSize));
+                bounds.Inflate(7, 7);
+                Rect viewport = new Rect(0, 0, _tutorialOverlay.ActualWidth, _tutorialOverlay.ActualHeight);
+                Geometry dimmedArea = new CombinedGeometry(
+                    GeometryCombineMode.Exclude,
+                    new RectangleGeometry(viewport),
+                    new RectangleGeometry(bounds));
+                _tutorialShade.Data = dimmedArea;
+
+                _tutorialHighlight.Width = bounds.Width;
+                _tutorialHighlight.Height = bounds.Height;
+                _tutorialHighlight.Margin = new Thickness(0);
+                _tutorialHighlight.HorizontalAlignment = HorizontalAlignment.Left;
+                _tutorialHighlight.VerticalAlignment = VerticalAlignment.Top;
+                _tutorialHighlight.RenderTransform = new TranslateTransform(bounds.Left, bounds.Top);
+
+                bool targetOnLeft = bounds.Left + bounds.Width / 2 < _tutorialOverlay.ActualWidth / 2;
+                bool targetOnTop = bounds.Top + bounds.Height / 2 < _tutorialOverlay.ActualHeight / 2;
+                _tutorialCard.HorizontalAlignment = targetOnLeft
+                    ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+                _tutorialCard.VerticalAlignment = targetOnTop
+                    ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+            }
+            catch (InvalidOperationException)
+            {
+                _tutorialShade.Data = new RectangleGeometry(
+                    new Rect(0, 0, _tutorialOverlay.ActualWidth, _tutorialOverlay.ActualHeight));
+            }
+        }
+
+        private T? FindTutorialElement<T>(string name) where T : FrameworkElement
+        {
+            if (_tutorialOverlay == null)
+                return null;
+
+            return FindVisualChild<T>(_tutorialOverlay, name);
+        }
+
+        private T? FindVisualChild<T>(DependencyObject parent, string name) where T : FrameworkElement
+        {
+            int count = VisualTreeHelper.GetChildrenCount(parent);
+            for (int i = 0; i < count; i++)
+            {
+                DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T element && element.Name == name)
+                    return element;
+                T? nested = FindVisualChild<T>(child, name);
+                if (nested != null)
+                    return nested;
+            }
+            return null;
+        }
+
+        private void FinishTutorial()
+        {
+            _tutorialHighlightTimer?.Stop();
+            _tutorialCompleted = true;
+            _tutorialVersion = CurrentTutorialVersion;
+            SaveSettings();
+            if (_tutorialOverlay != null)
+                _tutorialOverlay.Visibility = Visibility.Collapsed;
         }
 
         // APP LAUNCHER
@@ -142,10 +891,8 @@ namespace Nexus.App
                         {
                             string name = Path.GetFileNameWithoutExtension(shortcut);
 
-                            if (string.IsNullOrWhiteSpace(name))
-                                continue;
-
-                            if (name.Equals("Uninstall", StringComparison.OrdinalIgnoreCase))
+                            if (string.IsNullOrWhiteSpace(name) ||
+                                name.Equals("Uninstall", StringComparison.OrdinalIgnoreCase))
                                 continue;
 
                             _allApps.Add(new AppEntry
@@ -175,6 +922,9 @@ namespace Nexus.App
 
         private void DisplayApplications()
         {
+            if (SearchAppsBox == null || AppsList == null || AppCount == null)
+                return;
+
             string search = SearchAppsBox.Text.Trim();
 
             var filtered = _allApps
@@ -183,7 +933,6 @@ namespace Nexus.App
                 .ToList();
 
             AppsList.ItemsSource = filtered;
-
             AppCount.Text = filtered.Count == 1
                 ? "1 application trouvée"
                 : $"{filtered.Count} applications trouvées";
@@ -270,7 +1019,6 @@ namespace Nexus.App
                     foreach (ManagementObject item in searcher.Get())
                     {
                         string name = item["Name"]?.ToString() ?? "";
-
                         if (!string.IsNullOrWhiteSpace(name))
                             names.Add(name);
                     }
@@ -465,7 +1213,6 @@ namespace Nexus.App
                 foreach (PerformanceCounter counter in _gpuCounters)
                 {
                     double value = counter.NextValue();
-
                     if (!double.IsNaN(value) && !double.IsInfinity(value))
                         maxUsage = Math.Max(maxUsage, value);
                 }
@@ -474,7 +1221,6 @@ namespace Nexus.App
 
                 GpuValue.Text = $"{maxUsage:F0} %";
                 DashboardGpuValue.Text = $"{maxUsage:F0} %";
-
                 return maxUsage;
             }
             catch
@@ -532,12 +1278,35 @@ namespace Nexus.App
             MonitorCpuValue.Text = $"{cpu:F0} %";
             MonitorRamValue.Text = $"{GetUsedRam():F1} Go";
             RamDetails.Text = $"{GetUsedRam():F1} / {GetTotalRam():F1} Go";
+
+            OptimizationCpuValue.Text = $"{cpu:F0} %";
+            double totalRam = GetTotalRam();
+            double usedRam = GetUsedRam();
+            OptimizationRamValue.Text = totalRam > 0
+                ? $"{usedRam / totalRam * 100:F0} %" : "-- %";
+            OptimizationRamDetail.Text = totalRam > 0
+                ? $"{usedRam:F1} / {totalRam:F1} Go" : "Mémoire indisponible";
+            try
+            {
+                DriveInfo systemDrive = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory)!);
+                if (systemDrive.IsReady)
+                {
+                    double freeGb = systemDrive.AvailableFreeSpace / 1024d / 1024d / 1024d;
+                    double totalGb = systemDrive.TotalSize / 1024d / 1024d / 1024d;
+                    OptimizationStorageValue.Text = $"{freeGb:F0} GB";
+                    OptimizationStorageDetail.Text = $"Disponibles sur {totalGb:F0} GB";
+                }
+            }
+            catch
+            {
+                OptimizationStorageValue.Text = "-- GB";
+                OptimizationStorageDetail.Text = "Stockage indisponible";
+            }
         }
 
         private void AddHistory(List<double> history, double value)
         {
             history.Add(value);
-
             if (history.Count > MaxPoints)
                 history.RemoveAt(0);
         }
@@ -581,6 +1350,7 @@ namespace Nexus.App
 
         private void Benchmark_Click(object sender, RoutedEventArgs e)
         {
+            SetActiveNavigation(BenchmarkNavButton);
             ShowPage(
                 "Hardware Benchmark",
                 "Mesurez les performances de votre ordinateur.",
@@ -606,14 +1376,12 @@ namespace Nexus.App
                 double cpuScore = Math.Clamp(cpu / 5000000d * 100, 0, 100);
                 double ramScore = Math.Clamp(ram / 500d * 100, 0, 100);
                 double diskScore = Math.Clamp(disk / 500d * 100, 0, 100);
-
                 double global = (cpuScore + ramScore + diskScore) / 3d;
 
                 BenchmarkCpuResult.Text = cpu.ToString("N0");
                 BenchmarkRamResult.Text = ram.ToString("N1");
                 BenchmarkDiskResult.Text = disk.ToString("N1");
                 BenchmarkGlobalScore.Text = $"{global:F0} / 100";
-
                 BenchmarkStatus.Text = "Tests terminés avec succès.";
 
                 BenchmarkHistory.Items.Insert(
@@ -626,7 +1394,6 @@ namespace Nexus.App
             catch (Exception ex)
             {
                 BenchmarkStatus.Text = "Une erreur est survenue pendant le benchmark.";
-
                 MessageBox.Show(
                     ex.Message,
                     "NEXUS Benchmark",
@@ -642,7 +1409,6 @@ namespace Nexus.App
         private static double RunCpuBenchmark()
         {
             Stopwatch watch = Stopwatch.StartNew();
-
             long operations = 0;
             double result = 0;
 
@@ -657,7 +1423,6 @@ namespace Nexus.App
 
             watch.Stop();
             GC.KeepAlive(result);
-
             return operations / watch.Elapsed.TotalSeconds;
         }
 
@@ -665,7 +1430,6 @@ namespace Nexus.App
         {
             const int sizeMb = 64;
             const int passes = 4;
-
             byte[] buffer = new byte[sizeMb * 1024 * 1024];
 
             Stopwatch watch = Stopwatch.StartNew();
@@ -686,7 +1450,6 @@ namespace Nexus.App
 
             watch.Stop();
             GC.KeepAlive(checksum);
-
             return sizeMb * passes * 2d / watch.Elapsed.TotalSeconds;
         }
 
@@ -735,13 +1498,11 @@ namespace Nexus.App
                     FileOptions.SequentialScan))
                 {
                     int read;
-
                     while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
                         totalRead += read;
                 }
 
                 watch.Stop();
-
                 return (totalRead / 1024d / 1024d) / watch.Elapsed.TotalSeconds;
             }
             finally
@@ -765,14 +1526,15 @@ namespace Nexus.App
 
             Border toolbar = new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(28, 28, 36)),
-                CornerRadius = new CornerRadius(12),
-                Padding = new Thickness(12),
+                Background = new SolidColorBrush(Color.FromRgb(23, 26, 33)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(40, 45, 56)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(14),
+                Padding = new Thickness(14),
                 Margin = new Thickness(0, 0, 0, 12)
             };
 
             WrapPanel buttons = new WrapPanel();
-
             AddToolbarButton(buttons, "←", "Retour", (_, _) => GoBack());
             AddToolbarButton(buttons, "→", "Suivant", (_, _) => GoForward());
             AddToolbarButton(buttons, "↑", "Parent", (_, _) => GoParent());
@@ -797,9 +1559,9 @@ namespace Nexus.App
                 Height = 38,
                 FontSize = 13,
                 Padding = new Thickness(12, 8, 12, 8),
-                Background = new SolidColorBrush(Color.FromRgb(16, 16, 20)),
+                Background = new SolidColorBrush(Color.FromRgb(11, 13, 18)),
                 Foreground = Brushes.White,
-                BorderBrush = new SolidColorBrush(Color.FromRgb(57, 57, 67)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(48, 54, 67)),
                 VerticalContentAlignment = VerticalAlignment.Center
             };
 
@@ -821,15 +1583,14 @@ namespace Nexus.App
                 Margin = new Thickness(10, 0, 0, 0),
                 FontSize = 13,
                 Padding = new Thickness(12, 8, 12, 8),
-                Background = new SolidColorBrush(Color.FromRgb(16, 16, 20)),
+                Background = new SolidColorBrush(Color.FromRgb(11, 13, 18)),
                 Foreground = Brushes.White,
-                BorderBrush = new SolidColorBrush(Color.FromRgb(57, 57, 67)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(48, 54, 67)),
                 VerticalContentAlignment = VerticalAlignment.Center,
                 ToolTip = "Rechercher dans ce dossier"
             };
 
             _fileSearchBox.TextChanged += (_, _) => LoadCurrentFolder();
-
             Grid.SetColumn(_fileSearchBox, 1);
             addressGrid.Children.Add(_fileSearchBox);
 
@@ -842,24 +1603,24 @@ namespace Nexus.App
 
             Border side = new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(28, 28, 36)),
-                CornerRadius = new CornerRadius(12),
+                Background = new SolidColorBrush(Color.FromRgb(23, 26, 33)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(40, 45, 56)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(14),
                 Padding = new Thickness(10),
                 Margin = new Thickness(0, 0, 12, 0)
             };
 
             StackPanel sidePanel = new StackPanel();
 
-            TextBlock sideTitle = new TextBlock
+            sidePanel.Children.Add(new TextBlock
             {
                 Text = "ACCÈS RAPIDE",
                 Foreground = new SolidColorBrush(Color.FromRgb(136, 136, 148)),
                 FontSize = 10,
                 FontWeight = FontWeights.Bold,
                 Margin = new Thickness(7, 5, 0, 12)
-            };
-
-            sidePanel.Children.Add(sideTitle);
+            });
 
             AddSideButton(sidePanel, "Ce PC", () => NavigateTo("DRIVES", true));
             AddSideButton(sidePanel, "Bureau",
@@ -875,16 +1636,14 @@ namespace Nexus.App
             AddSideButton(sidePanel, "Musique",
                 () => NavigateTo(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), true));
 
-            TextBlock drivesTitle = new TextBlock
+            sidePanel.Children.Add(new TextBlock
             {
                 Text = "LECTEURS",
                 Foreground = new SolidColorBrush(Color.FromRgb(136, 136, 148)),
                 FontSize = 10,
                 FontWeight = FontWeights.Bold,
                 Margin = new Thickness(7, 20, 0, 10)
-            };
-
-            sidePanel.Children.Add(drivesTitle);
+            });
 
             foreach (DriveInfo drive in DriveInfo.GetDrives())
             {
@@ -901,8 +1660,10 @@ namespace Nexus.App
 
             Border fileBorder = new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(28, 28, 36)),
-                CornerRadius = new CornerRadius(12),
+                Background = new SolidColorBrush(Color.FromRgb(23, 26, 33)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(40, 45, 56)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(14),
                 Padding = new Thickness(12)
             };
 
@@ -930,28 +1691,24 @@ namespace Nexus.App
             };
 
             GridView view = new GridView();
-
             view.Columns.Add(new GridViewColumn
             {
                 Header = "Nom",
                 DisplayMemberBinding = new System.Windows.Data.Binding("Name"),
                 Width = 260
             });
-
             view.Columns.Add(new GridViewColumn
             {
                 Header = "Type",
                 DisplayMemberBinding = new System.Windows.Data.Binding("Type"),
                 Width = 110
             });
-
             view.Columns.Add(new GridViewColumn
             {
                 Header = "Taille",
                 DisplayMemberBinding = new System.Windows.Data.Binding("Size"),
                 Width = 100
             });
-
             view.Columns.Add(new GridViewColumn
             {
                 Header = "Modifié le",
@@ -985,15 +1742,11 @@ namespace Nexus.App
             root.Children.Add(_fileStatus);
 
             PlaceholderPage.Children.Add(root);
-
             NavigateTo("DRIVES", false);
+            AnimatePage(PlaceholderPage);
         }
 
-        private void AddToolbarButton(
-            Panel panel,
-            string text,
-            string tooltip,
-            RoutedEventHandler action)
+        private void AddToolbarButton(Panel panel, string text, string tooltip, RoutedEventHandler action)
         {
             Button button = new Button
             {
@@ -1001,7 +1754,7 @@ namespace Nexus.App
                 ToolTip = tooltip,
                 Padding = new Thickness(12, 9, 12, 9),
                 Margin = new Thickness(3),
-                Background = new SolidColorBrush(Color.FromRgb(45, 45, 56)),
+                Background = new SolidColorBrush(Color.FromRgb(32, 36, 45)),
                 Foreground = Brushes.White,
                 BorderThickness = new Thickness(0),
                 Cursor = System.Windows.Input.Cursors.Hand,
@@ -1035,14 +1788,12 @@ namespace Nexus.App
         private ContextMenu CreateFileContextMenu()
         {
             ContextMenu menu = new ContextMenu();
-
             AddContextItem(menu, "Ouvrir", OpenSelectedFile);
             AddContextItem(menu, "Copier", CopySelectedFiles);
             AddContextItem(menu, "Couper", CutSelectedFiles);
             AddContextItem(menu, "Coller", PasteFiles);
             AddContextItem(menu, "Renommer", RenameSelectedFile);
             AddContextItem(menu, "Supprimer", DeleteSelectedFiles);
-
             return menu;
         }
 
@@ -1140,7 +1891,6 @@ namespace Nexus.App
             try
             {
                 DirectoryInfo directory = new DirectoryInfo(_currentFolder);
-
                 if (!directory.Exists)
                     return;
 
@@ -1148,7 +1898,6 @@ namespace Nexus.App
                 _currentFolderTitle!.Text = directory.Name;
 
                 string search = _fileSearchBox?.Text.Trim() ?? "";
-
                 List<FileEntry> entries = new();
 
                 foreach (DirectoryInfo folder in directory.GetDirectories())
@@ -1219,7 +1968,6 @@ namespace Nexus.App
             _forwardHistory.Add(_currentFolder);
             string previous = _backHistory[^1];
             _backHistory.RemoveAt(_backHistory.Count - 1);
-
             NavigateTo(previous, false);
         }
 
@@ -1231,7 +1979,6 @@ namespace Nexus.App
             _backHistory.Add(_currentFolder);
             string next = _forwardHistory[^1];
             _forwardHistory.RemoveAt(_forwardHistory.Count - 1);
-
             NavigateTo(next, false);
         }
 
@@ -1267,24 +2014,19 @@ namespace Nexus.App
         private void OpenSelectedFile()
         {
             FileEntry? entry = GetSelectedFile();
-
             if (entry == null)
                 return;
 
             try
             {
                 if (entry.IsDirectory)
-                {
                     NavigateTo(entry.FullPath, true);
-                }
                 else
-                {
                     Process.Start(new ProcessStartInfo
                     {
                         FileName = entry.FullPath,
                         UseShellExecute = true
                     });
-                }
             }
             catch (Exception ex)
             {
@@ -1298,7 +2040,6 @@ namespace Nexus.App
                 return;
 
             string? name = AskForName("Créer un dossier", "Nom du nouveau dossier :");
-
             if (string.IsNullOrWhiteSpace(name))
                 return;
 
@@ -1324,26 +2065,22 @@ namespace Nexus.App
         private void CopySelectedFiles()
         {
             List<FileEntry> selected = GetSelectedFiles();
-
             if (selected.Count == 0)
                 return;
 
             _clipboardFiles = selected.Select(item => item.FullPath).ToList();
             _clipboardIsCut = false;
-
             _fileStatus!.Text = $"{_clipboardFiles.Count} élément(s) copié(s)";
         }
 
         private void CutSelectedFiles()
         {
             List<FileEntry> selected = GetSelectedFiles();
-
             if (selected.Count == 0)
                 return;
 
             _clipboardFiles = selected.Select(item => item.FullPath).ToList();
             _clipboardIsCut = true;
-
             _fileStatus!.Text = $"{_clipboardFiles.Count} élément(s) prêt(s) à déplacer";
         }
 
@@ -1416,7 +2153,6 @@ namespace Nexus.App
         private void RenameSelectedFile()
         {
             FileEntry? entry = GetSelectedFile();
-
             if (entry == null)
                 return;
 
@@ -1448,7 +2184,6 @@ namespace Nexus.App
         private void DeleteSelectedFiles()
         {
             List<FileEntry> selected = GetSelectedFiles();
-
             if (selected.Count == 0)
                 return;
 
@@ -1489,7 +2224,7 @@ namespace Nexus.App
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = this,
                 ResizeMode = ResizeMode.NoResize,
-                Background = new SolidColorBrush(Color.FromRgb(28, 28, 36))
+                Background = new SolidColorBrush(Color.FromRgb(23, 26, 33))
             };
 
             StackPanel panel = new StackPanel { Margin = new Thickness(20) };
@@ -1507,9 +2242,9 @@ namespace Nexus.App
                 Text = initialValue,
                 Height = 34,
                 Padding = new Thickness(8),
-                Background = new SolidColorBrush(Color.FromRgb(16, 16, 20)),
+                Background = new SolidColorBrush(Color.FromRgb(11, 13, 18)),
                 Foreground = Brushes.White,
-                BorderBrush = new SolidColorBrush(Color.FromRgb(80, 80, 90))
+                BorderBrush = new SolidColorBrush(Color.FromRgb(48, 54, 67))
             };
 
             string? result = null;
@@ -1521,7 +2256,7 @@ namespace Nexus.App
                 Width = 110,
                 Margin = new Thickness(0, 15, 0, 0),
                 HorizontalAlignment = HorizontalAlignment.Right,
-                Background = new SolidColorBrush(Color.FromRgb(169, 37, 50)),
+                Background = new SolidColorBrush(GetAccent()),
                 Foreground = Brushes.White,
                 BorderThickness = new Thickness(0)
             };
@@ -1544,7 +2279,6 @@ namespace Nexus.App
             panel.Children.Add(label);
             panel.Children.Add(input);
             panel.Children.Add(confirm);
-
             dialog.Content = panel;
             dialog.Loaded += (_, _) => input.Focus();
 
@@ -1613,12 +2347,11 @@ namespace Nexus.App
                 MinHeight = 450,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = this,
-                Background = new SolidColorBrush(Color.FromRgb(16, 16, 20)),
+                Background = new SolidColorBrush(Color.FromRgb(11, 13, 18)),
                 Foreground = Brushes.White
             };
 
             Grid layout = new Grid { Margin = new Thickness(22) };
-
             layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -1633,7 +2366,6 @@ namespace Nexus.App
                 Foreground = Brushes.White,
                 Margin = new Thickness(0, 0, 0, 5)
             };
-
             layout.Children.Add(title);
 
             TextBlock subtitle = new TextBlock
@@ -1643,18 +2375,15 @@ namespace Nexus.App
                 FontSize = 12,
                 Margin = new Thickness(0, 34, 0, 15)
             };
-
             Grid.SetRow(subtitle, 1);
             layout.Children.Add(subtitle);
 
             StackPanel categoryPanel = new StackPanel();
-
             ScrollViewer scroll = new ScrollViewer
             {
                 Content = categoryPanel,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto
             };
-
             Grid.SetRow(scroll, 2);
             layout.Children.Add(scroll);
 
@@ -1665,7 +2394,6 @@ namespace Nexus.App
                 FontSize = 13,
                 Margin = new Thickness(0, 15, 0, 15)
             };
-
             Grid.SetRow(result, 3);
             layout.Children.Add(result);
 
@@ -1680,7 +2408,7 @@ namespace Nexus.App
                 Content = "ANALYSER",
                 Padding = new Thickness(20, 10, 20, 10),
                 Margin = new Thickness(5),
-                Background = new SolidColorBrush(Color.FromRgb(45, 45, 56)),
+                Background = new SolidColorBrush(Color.FromRgb(32, 36, 45)),
                 Foreground = Brushes.White,
                 BorderThickness = new Thickness(0)
             };
@@ -1698,10 +2426,8 @@ namespace Nexus.App
 
             actions.Children.Add(scanButton);
             actions.Children.Add(cleanButton);
-
             Grid.SetRow(actions, 4);
             layout.Children.Add(actions);
-
             cleaner.Content = layout;
 
             List<CheckBox> checkboxes = new();
@@ -1710,9 +2436,11 @@ namespace Nexus.App
             {
                 Border card = new Border
                 {
-                    Background = new SolidColorBrush(Color.FromRgb(28, 28, 36)),
-                    CornerRadius = new CornerRadius(10),
-                    Padding = new Thickness(12),
+                    Background = new SolidColorBrush(Color.FromRgb(23, 26, 33)),
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(40, 45, 56)),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(12),
+                    Padding = new Thickness(14),
                     Margin = new Thickness(0, 4, 0, 4)
                 };
 
@@ -1727,21 +2455,21 @@ namespace Nexus.App
                     Margin = new Thickness(8, 0, 0, 0)
                 };
 
-                TextBlock name = new TextBlock
+                info.Children.Add(new TextBlock
                 {
                     Text = category.Name,
                     Foreground = Brushes.White,
                     FontWeight = FontWeights.Bold,
                     FontSize = 13
-                };
+                });
 
-                TextBlock description = new TextBlock
+                info.Children.Add(new TextBlock
                 {
                     Text = category.Description,
                     Foreground = Brushes.Gray,
                     FontSize = 11,
                     Margin = new Thickness(0, 4, 0, 0)
-                };
+                });
 
                 TextBlock size = new TextBlock
                 {
@@ -1751,14 +2479,11 @@ namespace Nexus.App
                     Margin = new Thickness(0, 5, 0, 0)
                 };
 
-                info.Children.Add(name);
-                info.Children.Add(description);
                 info.Children.Add(size);
 
                 DockPanel row = new DockPanel();
                 row.Children.Add(check);
                 row.Children.Add(info);
-
                 card.Child = row;
                 categoryPanel.Children.Add(card);
 
@@ -1784,10 +2509,8 @@ namespace Nexus.App
                     {
                         foreach (CleanerCategory category in categories)
                         {
-                            if (!Directory.Exists(category.Folder))
-                                continue;
-
-                            ScanCleanerFolder(category);
+                            if (Directory.Exists(category.Folder))
+                                ScanCleanerFolder(category);
                         }
                     });
 
@@ -1869,9 +2592,7 @@ namespace Nexus.App
                     }
                 });
 
-                result.Text =
-                    $"Nettoyage terminé : {FormatFileSize(freed)} libérés.";
-
+                result.Text = $"Nettoyage terminé : {FormatFileSize(freed)} libérés.";
                 if (errors > 0)
                     result.Text += $" {errors} fichier(s) ignoré(s).";
 
@@ -1948,7 +2669,6 @@ namespace Nexus.App
                     foreach (string line in lines)
                     {
                         string[] parts = line.Split('=', 2);
-
                         if (parts.Length != 2)
                             continue;
 
@@ -1960,13 +2680,30 @@ namespace Nexus.App
 
                         if (parts[0] == "AccentColor")
                             _accentColor = parts[1];
+
+                        if (parts[0] == "TutorialCompleted" &&
+                            bool.TryParse(parts[1], out bool completed))
+                        {
+                            _tutorialCompleted = completed;
+                        }
+
+                        if (parts[0] == "TutorialVersion" &&
+                            int.TryParse(parts[1], out int tutorialVersion))
+                        {
+                            _tutorialVersion = tutorialVersion;
+                        }
                     }
+
+                    // Rejoue le guide mis à jour si une ancienne version était terminée.
+                    _tutorialCompleted &= _tutorialVersion >= CurrentTutorialVersion;
                 }
             }
             catch
             {
                 _darkTheme = true;
-                _accentColor = "#A92532";
+                _accentColor = "#4C8DFF";
+                _tutorialCompleted = false;
+                _tutorialVersion = 0;
             }
 
             ApplyTheme();
@@ -1981,7 +2718,9 @@ namespace Nexus.App
                 File.WriteAllLines(_settingsFile, new[]
                 {
                     $"DarkTheme={_darkTheme}",
-                    $"AccentColor={_accentColor}"
+                    $"AccentColor={_accentColor}",
+                    $"TutorialCompleted={_tutorialCompleted}",
+                    $"TutorialVersion={_tutorialVersion}"
                 });
 
                 if (_settingsStatus != null)
@@ -2002,14 +2741,14 @@ namespace Nexus.App
             }
             catch
             {
-                return Color.FromRgb(169, 37, 50);
+                return Color.FromRgb(77, 140, 245);
             }
         }
 
         private void ApplyTheme()
         {
             Color background = _darkTheme
-                ? Color.FromRgb(16, 16, 20)
+                ? Color.FromRgb(11, 13, 18)
                 : Color.FromRgb(242, 243, 247);
 
             Color foreground = _darkTheme
@@ -2049,24 +2788,18 @@ namespace Nexus.App
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
             };
 
-            StackPanel root = new StackPanel
-            {
-                Margin = new Thickness(5)
-            };
+            StackPanel root = new StackPanel { Margin = new Thickness(5) };
 
-            TextBlock heading = new TextBlock
+            root.Children.Add(new TextBlock
             {
                 Text = "PERSONNALISATION",
                 FontSize = 13,
                 FontWeight = FontWeights.Bold,
                 Foreground = _darkTheme ? Brushes.White : Brushes.Black,
                 Margin = new Thickness(0, 0, 0, 12)
-            };
-
-            root.Children.Add(heading);
+            });
 
             // APPARENCE
-
             Border themeCard = CreateSettingsCard();
             StackPanel themePanel = new StackPanel();
 
@@ -2110,7 +2843,6 @@ namespace Nexus.App
             root.Children.Add(themeCard);
 
             // COULEUR D'ACCENTUATION
-
             Border accentCard = CreateSettingsCard();
             StackPanel accentPanel = new StackPanel();
 
@@ -2124,39 +2856,15 @@ namespace Nexus.App
                 Height = 36,
                 Margin = new Thickness(0, 14, 0, 5),
                 HorizontalAlignment = HorizontalAlignment.Left,
-                Background = new SolidColorBrush(Color.FromRgb(35, 35, 45)),
+                Background = new SolidColorBrush(Color.FromRgb(18, 21, 27)),
                 Foreground = Brushes.White
             };
 
-            _accentSelector.Items.Add(new ComboBoxItem
-            {
-                Content = "Rouge NEXUS",
-                Tag = "#A92532"
-            });
-
-            _accentSelector.Items.Add(new ComboBoxItem
-            {
-                Content = "Bleu",
-                Tag = "#2878D0"
-            });
-
-            _accentSelector.Items.Add(new ComboBoxItem
-            {
-                Content = "Violet",
-                Tag = "#8155C7"
-            });
-
-            _accentSelector.Items.Add(new ComboBoxItem
-            {
-                Content = "Vert",
-                Tag = "#299B70"
-            });
-
-            _accentSelector.Items.Add(new ComboBoxItem
-            {
-                Content = "Orange",
-                Tag = "#D87925"
-            });
+            _accentSelector.Items.Add(new ComboBoxItem { Content = "Bleu NEXUS", Tag = "#4C8DFF" });
+            _accentSelector.Items.Add(new ComboBoxItem { Content = "Rouge", Tag = "#C65361" });
+            _accentSelector.Items.Add(new ComboBoxItem { Content = "Violet", Tag = "#8155C7" });
+            _accentSelector.Items.Add(new ComboBoxItem { Content = "Vert", Tag = "#299B70" });
+            _accentSelector.Items.Add(new ComboBoxItem { Content = "Orange", Tag = "#D87925" });
 
             _accentSelector.SelectionChanged += (_, _) =>
             {
@@ -2177,45 +2885,65 @@ namespace Nexus.App
             accentCard.Child = accentPanel;
             root.Children.Add(accentCard);
 
-            // À PROPOS
+            // TUTORIEL
+            Border tutorialCard = CreateSettingsCard();
+            StackPanel tutorialPanel = new StackPanel();
 
+            tutorialPanel.Children.Add(CreateSettingsTitle("Découvrir NEXUS"));
+            tutorialPanel.Children.Add(CreateSettingsDescription(
+                "Relance le guide de présentation et découvre les principales fonctionnalités."));
+
+            Button tutorialButton = new Button
+            {
+                Content = "↻  RELANCER LE TUTORIEL",
+                Height = 42,
+                Width = 230,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 14, 0, 0),
+                Padding = new Thickness(14, 8, 14, 8),
+                Background = new SolidColorBrush(GetAccent()),
+                Foreground = Brushes.White,
+                BorderThickness = new Thickness(0),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                FontWeight = FontWeights.SemiBold
+            };
+
+            tutorialButton.Click += (_, _) => OpenTutorial(true);
+            tutorialPanel.Children.Add(tutorialButton);
+            tutorialCard.Child = tutorialPanel;
+            root.Children.Add(tutorialCard);
+
+            // À PROPOS
             Border aboutCard = CreateSettingsCard();
             StackPanel aboutPanel = new StackPanel();
 
             aboutPanel.Children.Add(CreateSettingsTitle("À propos de NEXUS"));
-
             aboutPanel.Children.Add(CreateSettingsDescription(
                 "NEXUS Desktop est votre centre de contrôle Windows."));
 
-            TextBlock version = new TextBlock
+            aboutPanel.Children.Add(new TextBlock
             {
                 Text = "NEXUS Desktop • Version 1.0.0",
                 Foreground = _darkTheme ? Brushes.White : Brushes.Black,
                 FontSize = 13,
                 FontWeight = FontWeights.SemiBold,
                 Margin = new Thickness(0, 15, 0, 5)
-            };
+            });
 
-            aboutPanel.Children.Add(version);
-
-            TextBlock framework = new TextBlock
+            aboutPanel.Children.Add(new TextBlock
             {
                 Text = $".NET {Environment.Version}",
                 Foreground = _darkTheme ? Brushes.Gray : Brushes.DimGray,
                 FontSize = 11
-            };
+            });
 
-            aboutPanel.Children.Add(framework);
-
-            TextBlock computer = new TextBlock
+            aboutPanel.Children.Add(new TextBlock
             {
                 Text = $"Ordinateur : {Environment.MachineName}",
                 Foreground = _darkTheme ? Brushes.Gray : Brushes.DimGray,
                 FontSize = 11,
                 Margin = new Thickness(0, 4, 0, 0)
-            };
-
-            aboutPanel.Children.Add(computer);
+            });
 
             aboutCard.Child = aboutPanel;
             root.Children.Add(aboutCard);
@@ -2229,7 +2957,6 @@ namespace Nexus.App
             };
 
             root.Children.Add(_settingsStatus);
-
             scroll.Content = root;
             PlaceholderPage.Children.Add(scroll);
 
@@ -2254,8 +2981,8 @@ namespace Nexus.App
             }
 
             _loadingSettings = false;
-
             ApplyTheme();
+            AnimatePage(PlaceholderPage);
         }
 
         private Border CreateSettingsCard()
@@ -2264,10 +2991,14 @@ namespace Nexus.App
             {
                 Background = new SolidColorBrush(
                     _darkTheme
-                        ? Color.FromRgb(28, 28, 36)
+                        ? Color.FromRgb(23, 26, 33)
                         : Colors.White),
-                CornerRadius = new CornerRadius(12),
-                Padding = new Thickness(18),
+                BorderBrush = new SolidColorBrush(_darkTheme
+                    ? Color.FromRgb(40, 45, 56)
+                    : Color.FromRgb(222, 225, 232)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(15),
+                Padding = new Thickness(22),
                 Margin = new Thickness(0, 0, 0, 12)
             };
         }
@@ -2312,10 +3043,14 @@ namespace Nexus.App
             {
                 Background = new SolidColorBrush(
                     _darkTheme
-                        ? Color.FromRgb(28, 28, 36)
+                        ? Color.FromRgb(23, 26, 33)
                         : Colors.White),
-                CornerRadius = new CornerRadius(14),
-                Padding = new Thickness(30),
+                BorderBrush = new SolidColorBrush(_darkTheme
+                    ? Color.FromRgb(40, 45, 56)
+                    : Color.FromRgb(222, 225, 232)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(16),
+                Padding = new Thickness(32),
                 Margin = new Thickness(5)
             };
 
@@ -2325,39 +3060,36 @@ namespace Nexus.App
                 HorizontalAlignment = HorizontalAlignment.Center
             };
 
-            TextBlock icon = new TextBlock
+            panel.Children.Add(new TextBlock
             {
                 Text = "✎",
                 FontSize = 42,
                 Foreground = new SolidColorBrush(GetAccent()),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 0, 0, 15)
-            };
+            });
 
-            TextBlock titleText = new TextBlock
+            panel.Children.Add(new TextBlock
             {
                 Text = title,
                 FontSize = 22,
                 FontWeight = FontWeights.Bold,
                 Foreground = _darkTheme ? Brushes.White : Brushes.Black,
                 HorizontalAlignment = HorizontalAlignment.Center
-            };
+            });
 
-            TextBlock messageText = new TextBlock
+            panel.Children.Add(new TextBlock
             {
                 Text = message,
                 FontSize = 13,
                 Foreground = _darkTheme ? Brushes.LightGray : Brushes.Gray,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 10, 0, 0)
-            };
-
-            panel.Children.Add(icon);
-            panel.Children.Add(titleText);
-            panel.Children.Add(messageText);
+            });
 
             card.Child = panel;
             PlaceholderPage.Children.Add(card);
+            AnimatePage(PlaceholderPage);
         }
 
         // NAVIGATION
@@ -2370,7 +3102,8 @@ namespace Nexus.App
             bool hardware,
             bool benchmark = false,
             bool appLauncher = false,
-            bool placeholder = false)
+            bool placeholder = false,
+            bool optimization = false)
         {
             PageTitle.Text = title;
             PageSubtitle.Text = subtitle;
@@ -2392,36 +3125,502 @@ namespace Nexus.App
 
             PlaceholderPage.Visibility = placeholder
                 ? Visibility.Visible : Visibility.Collapsed;
+
+            OptimizationPage.Visibility = optimization
+                ? Visibility.Visible : Visibility.Collapsed;
+
+            FrameworkElement? activePage =
+                dashboard ? DashboardPage :
+                monitor ? MonitorPage :
+                hardware ? HardwarePage :
+                benchmark ? BenchmarkPage :
+                appLauncher ? AppLauncherPage :
+                placeholder ? PlaceholderPage :
+                optimization ? OptimizationPage : null;
+
+            if (activePage != null)
+                AnimatePage(activePage);
         }
 
         private void Dashboard_Click(object sender, RoutedEventArgs e)
         {
+            SetActiveNavigation(DashboardNavButton);
             ShowPage(
-                "Dashboard",
+                "Accueil",
                 "Bienvenue sur NEXUS Desktop.",
                 true, false, false);
         }
 
         private void Monitor_Click(object sender, RoutedEventArgs e)
         {
+            SetActiveNavigation(MonitorNavButton);
             ShowPage(
-                "System Monitor",
+                "Monitoring",
                 "Surveillance des performances.",
                 false, true, false);
         }
 
         private void Hardware_Click(object sender, RoutedEventArgs e)
         {
+            SetActiveNavigation(HardwareNavButton);
             ShowPage(
-                "Hardware Center",
+                "Matériel",
                 "Configuration matérielle de votre ordinateur.",
                 false, false, true);
         }
 
+        private void Optimization_Click(object sender, RoutedEventArgs e)
+        {
+            SetActiveNavigation(OptimizationNavButton);
+            ShowPage(
+                "Optimisation PC",
+                "Analysez l’état de votre ordinateur et libérez de l’espace en toute sécurité.",
+                false, false, false, false, false, false, true);
+            OptimizationStartupValue.Text = GetStartupEntries().Count.ToString();
+            UpdateSystemInformation(null, EventArgs.Empty);
+        }
+
+        private async void OptimizationScan_Click(object sender, RoutedEventArgs e)
+        {
+            OptimizationScanButton.IsEnabled = false;
+            OptimizationProgress.Visibility = Visibility.Visible;
+            OptimizationHealthValue.Text = "Analyse en cours…";
+            OptimizationScanResult.Text = "Analyse des fichiers temporaires et du démarrage en cours…";
+            OptimizationScanDetail.Text = "Cette opération est lancée à votre demande. Aucun fichier ne sera supprimé.";
+            OptimizationRecommendationSummary.Text = "Les pistes seront classées dès que les mesures seront disponibles.";
+            OptimizationRecommendationList.Children.Clear();
+            OptimizationActionStatus.Text = "";
+
+            try
+            {
+                List<CleanerCategory> categories = GetCleanerCategories();
+                foreach (CleanerCategory category in categories)
+                {
+                    category.Files.Clear();
+                    category.Size = 0;
+                }
+
+                List<string> topProcesses = await Task.Run(() =>
+                {
+                    foreach (CleanerCategory category in categories)
+                    {
+                        if (Directory.Exists(category.Folder))
+                            ScanCleanerFolder(category);
+                    }
+                    return GetTopResourceProcesses();
+                });
+
+                long totalBytes = categories.Sum(category => category.Size);
+                int fileCount = categories.Sum(category => category.Files.Count);
+                List<string> startupEntries = GetStartupEntries();
+                int startupCount = startupEntries.Count;
+                (int recycleCount, long recycleBytes) = MeasureRecycleBin();
+                OptimizationStartupValue.Text = startupCount.ToString();
+                OptimizationScanResult.Text = $"{FormatFileSize(totalBytes)} potentiellement récupérables";
+                OptimizationScanDetail.Text = $"{fileCount:N0} fichier(s) temporaire(s) dans {categories.Count} catégories · {startupCount} entrée(s) de démarrage · Corbeille : {recycleCount:N0} élément(s), {FormatFileSize(recycleBytes)} (non supprimés).";
+                string categorySummary = string.Join("\n", categories.Select(category =>
+                    $"• {category.Name} — {FormatFileSize(category.Size)} ({category.Files.Count:N0} fichier(s))"));
+                double cpu = UpdateCpu();
+                double ram = GetTotalRam() > 0 ? GetUsedRam() / GetTotalRam() * 100 : 0;
+                double freePercent = 100;
+                try
+                {
+                    DriveInfo drive = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory)!);
+                    if (drive.IsReady && drive.TotalSize > 0)
+                        freePercent = (double)drive.AvailableFreeSpace / drive.TotalSize * 100;
+                }
+                catch { }
+
+                OptimizationAnalysisItems.Text = "Fichiers temporaires/cache :\n" + categorySummary +
+                    "\n\nApplications au démarrage :\n" + (startupEntries.Count == 0 ? "• Aucune entrée détectée." : string.Join("\n", startupEntries.Select(name => "• " + name))) +
+                    "\nGérez ces entrées dans les paramètres Windows.\n\n" +
+                    "Applications gourmandes (instantané CPU/RAM) :\n" + string.Join("\n", topProcesses) +
+                    "\n\nStockage système : " + OptimizationStorageValue.Text + " libre — examinez les dossiers volumineux dans les paramètres Stockage Windows.";
+                BuildOptimizationRecommendations(cpu, ram, freePercent, totalBytes, startupCount, recycleBytes);
+                OptimizationHealthValue.Text = cpu >= 85 || ram >= 85 || freePercent < 15
+                    ? "À examiner" : "Aucun problème majeur détecté";
+                OptimizationHealthValue.Foreground = cpu >= 85 || ram >= 85 || freePercent < 15
+                    ? new SolidColorBrush(Color.FromRgb(233, 173, 104))
+                    : new SolidColorBrush(Color.FromRgb(72, 201, 154));
+            }
+            catch (Exception ex)
+            {
+                OptimizationHealthValue.Text = "Analyse incomplète";
+                OptimizationScanResult.Text = "L’analyse n’a pas pu aboutir.";
+                OptimizationScanDetail.Text = ex.Message;
+                OptimizationAnalysisItems.Text = "Certains emplacements ou compteurs ne sont pas accessibles. Vous pouvez toujours utiliser les outils Windows.";
+                OptimizationRecommendationSummary.Text = "L’analyse est incomplète ; aucune action personnalisée n’est proposée.";
+                OptimizationRecommendationList.Children.Clear();
+            }
+            finally
+            {
+                OptimizationProgress.Visibility = Visibility.Collapsed;
+                OptimizationScanButton.IsEnabled = true;
+            }
+        }
+
+        private void BuildOptimizationRecommendations(
+            double cpuPercent,
+            double ramPercent,
+            double freePercent,
+            long temporaryBytes,
+            int startupCount,
+            long recycleBinBytes)
+        {
+            List<OptimizationRecommendation> recommendations = new();
+
+            if (freePercent < 15)
+            {
+                recommendations.Add(new OptimizationRecommendation
+                {
+                    Priority = freePercent < 8 ? "Prioritaire" : "À examiner",
+                    Title = "Récupérer de l’espace sur le disque système",
+                    Description = $"Il reste environ {freePercent:F0} % d’espace libre. Examinez les fichiers proposés par Windows et supprimez uniquement ceux que vous reconnaissez.",
+                    ButtonText = "Ouvrir Stockage Windows",
+                    Execute = () => OpenWindowsSettings("ms-settings:storagesense")
+                });
+            }
+
+            if (cpuPercent >= 85 || ramPercent >= 85)
+            {
+                string reason = cpuPercent >= 85 && ramPercent >= 85
+                    ? $"CPU à {cpuPercent:F0} % et RAM à {ramPercent:F0} % pendant la mesure. Consultez la liste des processus et fermez manuellement seulement les applications que vous connaissez."
+                    : cpuPercent >= 85
+                        ? $"CPU à {cpuPercent:F0} % pendant la mesure. Identifiez l’application active avant d’agir."
+                        : $"RAM à {ramPercent:F0} % pendant la mesure. Vérifiez les applications et leurs besoins avant d’en fermer une.";
+                recommendations.Add(new OptimizationRecommendation
+                {
+                    Priority = "À examiner",
+                    Title = "Vérifier les applications qui sollicitent le PC",
+                    Description = reason + " Aucun processus ne sera arrêté par NEXUS.",
+                    ButtonText = "Ouvrir le Gestionnaire des tâches",
+                    Execute = () => OpenTaskManager_Click(this, new RoutedEventArgs())
+                });
+            }
+
+            if (temporaryBytes >= 512L * 1024 * 1024)
+            {
+                recommendations.Add(new OptimizationRecommendation
+                {
+                    Priority = temporaryBytes >= 5L * 1024 * 1024 * 1024 ? "Prioritaire" : "À envisager",
+                    Title = "Examiner les fichiers temporaires",
+                    Description = $"Jusqu’à {FormatFileSize(temporaryBytes)} ont été repérés dans des emplacements temporaires. Vérifiez les catégories et confirmez avant le nettoyage.",
+                    ButtonText = "Vérifier et nettoyer",
+                    Execute = OpenRecommendedCleaner
+                });
+            }
+
+            if (startupCount >= 12)
+            {
+                recommendations.Add(new OptimizationRecommendation
+                {
+                    Priority = startupCount >= 20 ? "À examiner" : "À envisager",
+                    Title = "Réduire les lancements inutiles au démarrage",
+                    Description = $"{startupCount} entrées de démarrage ont été détectées. Dans Windows, désactivez seulement les applications que vous reconnaissez et qui n’ont pas besoin de démarrer avec le PC.",
+                    ButtonText = "Gérer le démarrage",
+                    Execute = () => OpenWindowsSettings("ms-settings:startupapps")
+                });
+            }
+
+            if (recycleBinBytes >= 1024L * 1024 * 1024)
+            {
+                recommendations.Add(new OptimizationRecommendation
+                {
+                    Priority = "Vérification manuelle",
+                    Title = "Vérifier la Corbeille",
+                    Description = $"La Corbeille contient environ {FormatFileSize(recycleBinBytes)}. Vérifiez son contenu dans l’Explorateur ; NEXUS ne la vide jamais automatiquement.",
+                    ButtonText = "Ouvrir la Corbeille",
+                    Execute = OpenRecycleBin
+                });
+            }
+
+            if (recommendations.Count == 0)
+            {
+                recommendations.Add(new OptimizationRecommendation
+                {
+                    Priority = "État stable",
+                    Title = "Aucune action importante détectée",
+                    Description = "Les mesures ne montrent pas de seuil critique. Si l’ordinateur ralentit à certains moments, relancez l’analyse pendant le ralentissement pour obtenir des conseils plus ciblés.",
+                    ButtonText = "Ouvrir le Gestionnaire des tâches",
+                    Execute = () => OpenTaskManager_Click(this, new RoutedEventArgs())
+                });
+            }
+
+            recommendations = recommendations
+                .OrderBy(recommendation => recommendation.Priority switch
+                {
+                    "Prioritaire" => 0,
+                    "À examiner" => 1,
+                    "À envisager" => 2,
+                    "Vérification manuelle" => 3,
+                    _ => 4
+                })
+                .ToList();
+
+            OptimizationRecommendationSummary.Text = recommendations.Count == 1
+                ? "Voici la piste la plus utile selon les mesures de cette analyse."
+                : $"{recommendations.Count} pistes classées selon les mesures de cette analyse. Commencez par « Prioritaire » si cette étiquette apparaît.";
+            OptimizationRecommendationList.Children.Clear();
+
+            foreach (OptimizationRecommendation recommendation in recommendations)
+            {
+                Color priorityColor = recommendation.Priority == "Prioritaire"
+                    ? Color.FromRgb(239, 177, 91)
+                    : recommendation.Priority == "État stable"
+                        ? Color.FromRgb(72, 201, 154)
+                        : GetAccent();
+
+                Border card = new Border
+                {
+                    Background = new SolidColorBrush(Color.FromRgb(20, 23, 30)),
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(43, 48, 59)),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(12),
+                    Padding = new Thickness(14),
+                    Margin = new Thickness(0, 0, 0, 9)
+                };
+
+                Grid layout = new Grid();
+                layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4) });
+                layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                Border marker = new Border
+                {
+                    Background = new SolidColorBrush(priorityColor),
+                    CornerRadius = new CornerRadius(2),
+                    Margin = new Thickness(0, 2, 0, 2)
+                };
+                layout.Children.Add(marker);
+
+                StackPanel information = new StackPanel { Margin = new Thickness(13, 0, 14, 0) };
+                information.Children.Add(new TextBlock
+                {
+                    Text = recommendation.Priority.ToUpperInvariant(),
+                    Foreground = new SolidColorBrush(priorityColor),
+                    FontSize = 9,
+                    FontWeight = FontWeights.Bold
+                });
+                information.Children.Add(new TextBlock
+                {
+                    Text = recommendation.Title,
+                    Foreground = Brushes.White,
+                    FontSize = 13,
+                    FontWeight = FontWeights.SemiBold,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 3, 0, 3)
+                });
+                information.Children.Add(new TextBlock
+                {
+                    Text = recommendation.Description,
+                    Foreground = new SolidColorBrush(Color.FromRgb(158, 165, 177)),
+                    FontSize = 11,
+                    TextWrapping = TextWrapping.Wrap
+                });
+                Grid.SetColumn(information, 1);
+                layout.Children.Add(information);
+
+                Button action = new Button
+                {
+                    Content = recommendation.ButtonText,
+                    Style = (Style)FindResource("ActionButton"),
+                    MinWidth = 160,
+                    Height = 40,
+                    Padding = new Thickness(13, 0, 13, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                action.Click += (_, _) =>
+                {
+                    try
+                    {
+                        OptimizationActionStatus.Text = $"Ouverture : {recommendation.Title}.";
+                        recommendation.Execute();
+                    }
+                    catch (Exception ex)
+                    {
+                        OptimizationActionStatus.Text = "L’action n’a pas pu être ouverte : " + ex.Message;
+                    }
+                };
+                Grid.SetColumn(action, 2);
+                layout.Children.Add(action);
+
+                card.Child = layout;
+                OptimizationRecommendationList.Children.Add(card);
+            }
+        }
+
+        private void OpenRecommendedCleaner()
+        {
+            OpenCleaner();
+            UpdateSystemInformation(null, EventArgs.Empty);
+            OptimizationActionStatus.Text = "Le nettoyeur a affiché son compte-rendu. Relancez l’analyse pour actualiser les recommandations.";
+        }
+
+        private void OpenRecycleBin()
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", "shell:RecycleBinFolder")
+                {
+                    UseShellExecute = true
+                });
+                OptimizationActionStatus.Text = "Corbeille ouverte : vérifiez chaque élément avant de la vider.";
+            }
+            catch (Exception ex)
+            {
+                OptimizationActionStatus.Text = "Impossible d’ouvrir la Corbeille : " + ex.Message;
+            }
+        }
+
+        private void OpenCleaner_Click(object sender, RoutedEventArgs e)
+        {
+            OpenCleaner();
+        }
+
+        private void OpenStartupSettings_Click(object sender, RoutedEventArgs e) => OpenWindowsSettings("ms-settings:startupapps");
+        private void OpenStorageSettings_Click(object sender, RoutedEventArgs e) => OpenWindowsSettings("ms-settings:storagesense");
+        private void OpenPowerSettings_Click(object sender, RoutedEventArgs e) => OpenWindowsSettings("ms-settings:powersleep");
+        private void OpenUpdateSettings_Click(object sender, RoutedEventArgs e) => OpenWindowsSettings("ms-settings:windowsupdate");
+
+        private void OpenTaskManager_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("taskmgr.exe") { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Impossible d’ouvrir le Gestionnaire des tâches.\n{ex.Message}",
+                    "NEXUS Desktop", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private static List<string> GetStartupEntries()
+        {
+            List<string> entries = new();
+            string runPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+            foreach ((RegistryKey root, string scope) in new[]
+            {
+                (Registry.CurrentUser, "Utilisateur"),
+                (Registry.LocalMachine, "Ordinateur")
+            })
+            {
+                try
+                {
+                    using RegistryKey? key = root.OpenSubKey(runPath, writable: false);
+                    if (key != null)
+                        foreach (string? name in key.GetValueNames())
+                            entries.Add($"{name} ({scope})");
+                }
+                catch { }
+            }
+
+            foreach ((string folder, string scope) in new[]
+            {
+                (Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Démarrage utilisateur"),
+                (Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup), "Démarrage commun")
+            })
+            {
+                try
+                {
+                    if (Directory.Exists(folder))
+                        entries.AddRange(Directory.GetFiles(folder).Select(file => $"{Path.GetFileNameWithoutExtension(file)} ({scope})"));
+                }
+                catch { }
+            }
+            return entries;
+        }
+
+        private static List<string> GetTopResourceProcesses()
+        {
+            var samples = new List<(Process Process, TimeSpan Cpu, long Memory)>();
+            try
+            {
+                foreach (Process process in Process.GetProcesses())
+                {
+                    try { samples.Add((process, process.TotalProcessorTime, process.WorkingSet64)); }
+                    catch { process.Dispose(); }
+                }
+                Thread.Sleep(650);
+                int cores = Math.Max(1, Environment.ProcessorCount);
+                var usage = new List<(string Name, double Cpu, long Memory)>();
+                foreach (var sample in samples)
+                {
+                    try
+                    {
+                        double cpu = Math.Max(0, (sample.Process.TotalProcessorTime - sample.Cpu).TotalMilliseconds / (650d * cores) * 100d);
+                        usage.Add((sample.Process.ProcessName, cpu, sample.Process.WorkingSet64));
+                    }
+                    catch { }
+                    finally { sample.Process.Dispose(); }
+                }
+                List<string> cpuLeaders = usage.OrderByDescending(item => item.Cpu)
+                    .Take(3).Select(item => $"• {item.Name} — CPU {item.Cpu:F1} % · RAM {item.Memory / 1024d / 1024d:F0} Mo").ToList();
+                List<string> memoryLeaders = usage.OrderByDescending(item => item.Memory)
+                    .Take(3).Select(item => $"• {item.Name} — RAM {item.Memory / 1024d / 1024d:F0} Mo · CPU {item.Cpu:F1} %").ToList();
+                return new List<string> { "Les plus actifs sur le CPU :" }
+                    .Concat(cpuLeaders)
+                    .Concat(new[] { "Les plus consommateurs de mémoire :" })
+                    .Concat(memoryLeaders)
+                    .ToList();
+            }
+            catch
+            {
+                foreach (var sample in samples) sample.Process.Dispose();
+                return new List<string> { "• Mesure des processus indisponible." };
+            }
+        }
+
+        private static (int Count, long Bytes) MeasureRecycleBin()
+        {
+            int count = 0;
+            long bytes = 0;
+            string? systemRoot = Path.GetPathRoot(Environment.SystemDirectory);
+            if (string.IsNullOrEmpty(systemRoot)) return (0, 0);
+            Stack<string> folders = new();
+            folders.Push(Path.Combine(systemRoot, "$Recycle.Bin"));
+            while (folders.Count > 0)
+            {
+                string folder = folders.Pop();
+                try
+                {
+                    foreach (string file in Directory.GetFiles(folder))
+                    {
+                        try { count++; bytes += new FileInfo(file).Length; } catch { }
+                    }
+                    foreach (string child in Directory.GetDirectories(folder))
+                    {
+                        try
+                        {
+                            if ((new DirectoryInfo(child).Attributes & FileAttributes.ReparsePoint) == 0)
+                                folders.Push(child);
+                        }
+                        catch { }
+                    }
+                }
+                catch { }
+            }
+            return (count, bytes);
+        }
+
+        private static void OpenWindowsSettings(string uri)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Impossible d'ouvrir les paramètres Windows.\n{ex.Message}",
+                    "NEXUS Desktop", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
         private void Launcher_Click(object sender, RoutedEventArgs e)
         {
+            SetActiveNavigation(LauncherNavButton);
             ShowPage(
-                "App Launcher",
+                "Applications",
                 "Recherchez et lancez vos applications.",
                 false, false, false, false, true);
 
@@ -2431,8 +3630,9 @@ namespace Nexus.App
 
         private void Files_Click(object sender, RoutedEventArgs e)
         {
+            SetActiveNavigation(FilesNavButton);
             ShowPage(
-                "File Manager",
+                "Fichiers",
                 "Explorez et gérez vos fichiers Windows.",
                 false, false, false, false, false, true);
 
@@ -2441,6 +3641,7 @@ namespace Nexus.App
 
         private void Notes_Click(object sender, RoutedEventArgs e)
         {
+            SetActiveNavigation(NotesNavButton);
             ShowPlaceholder(
                 "NEXUS Notes",
                 "Votre espace personnel pour organiser vos idées.",
@@ -2449,12 +3650,32 @@ namespace Nexus.App
 
         private void Settings_Click(object sender, RoutedEventArgs e)
         {
+            SetActiveNavigation(SettingsNavButton);
             ShowPage(
-                "Settings",
+                "Paramètres",
                 "Personnalisez NEXUS Desktop.",
                 false, false, false, false, false, true);
 
             BuildSettings();
+        }
+
+        private void SetActiveNavigation(Button activeButton)
+        {
+            foreach (Button button in new[]
+            {
+                DashboardNavButton,
+                MonitorNavButton,
+                HardwareNavButton,
+                BenchmarkNavButton,
+                OptimizationNavButton,
+                LauncherNavButton,
+                FilesNavButton,
+                NotesNavButton,
+                SettingsNavButton
+            })
+            {
+                button.Tag = ReferenceEquals(button, activeButton) ? "Active" : null;
+            }
         }
 
         // CLEANUP
@@ -2462,12 +3683,13 @@ namespace Nexus.App
         protected override void OnClosed(EventArgs e)
         {
             _timer.Stop();
+            _startupLoadingTimer?.Stop();
+            _startupClock?.Stop();
 
             foreach (PerformanceCounter counter in _gpuCounters)
                 counter.Dispose();
 
             _gpuCounters.Clear();
-
             base.OnClosed(e);
         }
 
