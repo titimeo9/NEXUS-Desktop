@@ -1,0 +1,25 @@
+
+# Build
+bin/
+obj/
+[Bb]uild/
+[Dd]ebug/
+[Rr]elease/
+publish/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# JetBrains
+.idea/
+
+# Temporary files
+*.tmp
+*.log
+Thumbs.db
+.DS_Store
+
+# Installer output
+installer/
